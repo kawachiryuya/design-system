@@ -7,6 +7,14 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **Toast: 狭い幅で AppShell の下のナビに重なり、知らせが出ている間ナビのボタンが押せなかった** (#195): 下のナビがあるときは、ナビに重ねず、その上に出す (ナビの上端と 16px あける)。使う側は何も書かない (prop は足していない)。CSS だけで決める: 文書に AppShell の下のナビの入れ物 (`data-ds-bottom-nav`) があって空でなく、幅が `shell` 未満で、置き場が dialog の中に移っていない (`popover` が無い) ときだけ、置き場の下端を `calc(4rem + env(safe-area-inset-bottom))` (ナビの高さ `h-16` が前提。AppShell の main の `pb-20` と同じ前提) に上げ、下の余白を 16px にする。ナビの部品が null を返して入れ物が空の画面では上げない
+  - **変わらないもの**: 広い幅 (`shell` 以上)・`showBottomNav={false}`・AppShell を使わない画面・dialog を開いている間 (#169。置き場は dialog の中で、下端は今までどおり 0。FormDialog のフッター・下から出る Menu の一番下の項目には今までどおり重なる) は、位置が 1px も変わらない。出入りの動き・払う・秒数・枚数・フォーカスの戻しも変わらない。AppShell を使わずに下に固定のものを置いた画面では、部品はそれを知らないので今までどおり重なる
+  - **見た目の変化**: Toast の EdgeCases の幅 375 で、Toast がナビの上に出る (Chromatic の写真が変わる)。前後の写真は `docs/pr-photos/195-toast-nav/`。ナビに上の枠線 (1px) があると、間は 15px になる
+  - **配信契約 (§10-6 (c))**: BREAKING ではない。AppShell の下のナビの入れ物に `data-ds-bottom-nav` が付く (足すだけ)。`dist/styles.css` には、Toast の置き場の 2 つの規則 (`@media not all and (min-width: 1024px)` の中の `:root:has([data-ds-bottom-nav]:not(:empty)) ….:not([popover])`) が増えるだけで、消える・名前が変わるクラス・`data-*`・CSS 変数は無い
+  - **story**: Toast に、撮影しない play の `--narrow-above-bottom-nav`・`--narrow-null-bottom-nav`・`--narrow-over-dialog-bottom-nav` (幅 375) を足した
+
 ## [8.0.0] - 2026-11-27
 
 **Toast を作り直した (#91)** 破壊的リリース。役目を「いまの操作の結果を一言で」に絞り、出し方は `useToast()` だけ、種類は `success`・`error` の 2 つ、秒数・置き場所・枚数は部品が決める。あわせて、Cluster・ActionBar の `gap` から使われていなかった `2xl` を消した (#51)。7.0.0 からの移行は、下の ⚠ BREAKING CHANGES の各項目の Migration を当てる。Toast・`gap="2xl"` を使っていなければ、直す所は無い。

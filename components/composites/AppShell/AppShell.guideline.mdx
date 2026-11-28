@@ -104,7 +104,7 @@ AppShell は受け取った props をそのまま render するだけ、router �
 
 ### 3. BottomNav の fixed positioning
 
-`BottomNav` slot の中身は `fixed bottom-0` を **consumer 側で適用**。AppShell はクリアランス (mobile main `pb-20`) のみ担当する。
+`BottomNav` slot の中身は `fixed bottom-0` を **consumer 側で適用**。AppShell はクリアランス (mobile main `pb-20`) のみ担当する。高さは `h-16` が前提 (クリアランスと Toast の位置がこの高さで決まる)。下のナビを出している間 (`< shell`)、`<ToastProvider>` の Toast はナビに重ねず、その上に出る (使う側は何も書かない。ナビの部品が null を返して何も描かない画面では上げない)。
 
 ```tsx
 const BottomNav = () => (

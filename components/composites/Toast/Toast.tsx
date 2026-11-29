@@ -110,13 +110,15 @@ const layerStyles =
   // 下の余白は iPhone のホームバー (safe-area) を見て決める。今の余白 (16px / 広い幅 24px) より小さくはしない
   'pointer-events-none flex justify-center px-4 pb-[max(1rem,env(safe-area-inset-bottom))] shell:px-6 shell:pb-[max(1.5rem,env(safe-area-inset-bottom))] ' +
   // AppShell の下のナビ (狭い幅 < shell でだけ出る) があるときは、ナビに重ねず、その上に出す (#195)。CSS だけで決める (測らない):
-  // 文書に AppShell の目印 `data-ds-bottom-nav` (AppShell.tsx の下のナビの入れ物) があって空でなく
-  // (使う側のナビの部品が画面によって null を返すと、入れ物は空になる。そのときは上げない)、幅が shell 未満で、
-  // 置き場が dialog の中に移っていない (`popover` が無い) ときだけ、下端をナビの高さ (h-16 = 4rem。AppShell の main の `pb-20` と同じ前提)
-  // + safe-area だけ上げる。safe-area は下端の側で見るので、余白は 1rem (ナビの上端と Toast の間 16px)。
+  // 文書に AppShell の目印 `data-ds-bottom-nav` (AppShell.tsx の下のナビの入れ物) があって空でなく、幅が shell 未満で、
+  // 置き場が dialog の中に移っていない (`popover` が無い) ときだけ、下端をナビの高さ (h-16 と同じ theme(spacing.16) = 64px。
+  // rem で書くと、文字の大きさの設定で px のナビとずれる。AppShell の main の `pb-20` と同じ前提) + safe-area だけ上げる。
+  // safe-area は下端の側で見るので、余白は pb-4 (16px。ナビの上端と Toast の間)。
+  // 「空」は中身の DOM が何も無いとき (ナビの部品が null・false・空の fragment を返した) だけ。空白の文字・display:none や
+  // 高さ 0 の要素・使う側がナビ自身を別の幅で隠した (`md:hidden` など) ときは、ナビが見えなくても上がる (見えるかは測らない)。
   // dialog を開いている間 (#169) はナビが dialog の後ろにあるので、今までどおり下端 0。
   // AppShell を使わずに下に固定のものを置いた画面では、部品は知らないので重なる
-  'max-shell:[:root:has([data-ds-bottom-nav]:not(:empty))_&:not([popover])]:bottom-[calc(4rem+env(safe-area-inset-bottom))] ' +
+  'max-shell:[:root:has([data-ds-bottom-nav]:not(:empty))_&:not([popover])]:bottom-[calc(theme(spacing.16)+env(safe-area-inset-bottom))] ' +
   'max-shell:[:root:has([data-ds-bottom-nav]:not(:empty))_&:not([popover])]:pb-4';
 /** story だけの「その場に置く」(固定しない) 置き場 */
 const inlineLayerStyles = 'flex justify-center';

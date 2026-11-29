@@ -214,8 +214,9 @@ export const AppShell: React.FC<AppShellProps> = ({
           </footer>
         )}
       </div>
-      {/* data-ds-bottom-nav は Toast の目印: 文書にこれがあって空でなく (ナビの部品が null を返すと空)、幅が shell 未満のとき、
-          Toast はナビの上に出る (Toast.tsx の layerStyles、#195) */}
+      {/* data-ds-bottom-nav は Toast の目印: 文書にこれがあって中身の DOM があり、幅が shell 未満のとき、Toast はナビの上に出る
+          (Toast.tsx の layerStyles、#195)。上げないのはナビの部品が null・false・空の fragment を返して入れ物が空のときだけ。
+          ナビを出さない画面では、showBottomNav={false} にするか、ナビの部品が null を返す */}
       {renderBottomNav && <div data-ds-bottom-nav="" className="shell:hidden">{bottomNav}</div>}
     </div>
   );

@@ -176,7 +176,7 @@ export const Overview: Story = {
 // ── 3. EdgeCases (視覚回帰対象) — 置き場所: 画面の下の中央、狭い幅は下のナビの上 ──
 
 const MockBottomNav = () => (
-  <nav className="fixed bottom-0 left-0 right-0 z-sticky bg-surface border-t border-border-subtle shadow-sm">
+  <nav className="fixed bottom-0 left-0 right-0 z-sticky pb-[env(safe-area-inset-bottom)] bg-surface border-t border-border-subtle shadow-sm">
     <div className="flex items-center justify-around h-16">
       <Link href="#" size="sm" className="flex-col px-3 py-1"><Icon name="home" />ホーム</Link>
       <Link href="#" size="sm" className="flex-col px-3 py-1"><Icon name="list_alt" />予約一覧</Link>
@@ -622,10 +622,10 @@ export const NarrowLongContent: StoryObj = {
 
 const NAV_ITEMS = ['ホーム', '予約一覧', 'マイページ'] as const;
 
-/** 押すと結果が分かる下のナビ (AppShell の bottomNav。使う側と同じく `fixed bottom-0`・高さ h-16) */
+/** 押すと結果が分かる下のナビ (AppShell の bottomNav。使う側と同じく `fixed bottom-0`・safe-area の余白・高さ h-16 の行) */
 function ResultBottomNav({ onPress }: { onPress: (label: string) => void }) {
   return (
-    <nav aria-label="下のナビ" className="fixed bottom-0 left-0 right-0 z-sticky bg-surface border-t border-border-subtle shadow-sm">
+    <nav aria-label="下のナビ" className="fixed bottom-0 left-0 right-0 z-sticky pb-[env(safe-area-inset-bottom)] bg-surface border-t border-border-subtle shadow-sm">
       <div className="flex items-center justify-around h-16">
         {NAV_ITEMS.map((label) => (
           <Button key={label} variant="tertiary" size="sm" onClick={() => onPress(label)}>
@@ -729,6 +729,21 @@ export const NarrowAboveBottomNav: StoryObj = {
     // Toast の下端は、ナビの上端より上 (間は 16px。ナビの上の枠線の分で 15px)
     await expect(toastsBottom()).toBeLessThan(nav.getBoundingClientRect().top);
     await expectGapAboveNav(nav);
+    // 文字の大きさの設定 (根の font-size) を変えても、px のナビとずれない (上げる量を rem で書かない)
+    const root = document.documentElement;
+    const saved = root.style.fontSize;
+    try {
+      for (const size of ['20px', '12px']) {
+        root.style.fontSize = size;
+        // test-runner は動きを減らす設定を強制し、preset がすべての要素の transition-duration を 0.01ms にする
+        // (transition-property は既定の all)。文字の大きさも位置も一瞬だけ動くので、終わってから測る
+        await sleep(100);
+        await expect(getComputedStyle(root).fontSize).toBe(size);
+        await expectGapAboveNav(nav);
+      }
+    } finally {
+      root.style.fontSize = saved;
+    }
     // ナビの 3 つのボタン: 真ん中の点に当たるのがそのボタン (Toast ではない)。その点にあるものを押すと、結果が変わる
     for (const label of NAV_ITEMS) {
       const button = screen.getByRole('button', { name: label });

@@ -693,7 +693,7 @@ function shownToasts(): HTMLElement[] {
 const toastsBottom = () => Math.max(...shownToasts().map((e) => e.getBoundingClientRect().bottom));
 
 /**
- * ナビの上端と Toast の下端の間。部品はナビの高さを h-16 (4rem) とみなして 16px あける。
+ * ナビの上端と Toast の下端の間。部品はナビの高さを h-16 (theme(spacing.16) = 64px) とみなして 16px あける。
  * ナビに上の枠線 (1px) があると、ナビの上端はその分だけ上にあり、間は 15px になる (使う側のナビも同じ形)
  */
 async function expectGapAboveNav(nav: HTMLElement) {
@@ -736,9 +736,8 @@ export const NarrowAboveBottomNav: StoryObj = {
       for (const size of ['20px', '12px']) {
         root.style.fontSize = size;
         // test-runner は動きを減らす設定を強制し、preset がすべての要素の transition-duration を 0.01ms にする
-        // (transition-property は既定の all)。文字の大きさも位置も一瞬だけ動くので、終わってから測る
-        await sleep(100);
-        await expect(getComputedStyle(root).fontSize).toBe(size);
+        // (transition-property は既定の all)。根の文字の大きさも一瞬だけ動くので、狙った値になってから測る
+        await waitFor(() => expect(getComputedStyle(root).fontSize).toBe(size));
         await expectGapAboveNav(nav);
       }
     } finally {

@@ -95,6 +95,7 @@ export interface AppShellProps extends Omit<React.HTMLAttributes<HTMLDivElement>
   /**
    * Mobile-only bottom fixed nav slot。viewport < lg で表示、>= lg で hidden。
    * 中身は consumer の BottomNav コンポーネント (内部で `fixed bottom-0` 想定)。
+   * 表示している間 (< shell)、Toast はこのナビに重ねず、その上に出る (高さ `h-16` が前提、#195)。
    */
   bottomNav?: React.ReactNode;
   /**
@@ -156,7 +157,8 @@ const maxWidthClasses: Record<AppShellContentMax, string> = {
  *   mobile の bottomNav クリアランス (`pb-20 shell:pb-0`) だけ残す (footer がある時は footer へ移す)。横幅は内側 Section/Center が所有
  * - footer (任意): main の後ろに `<footer>` (`shrink-0`) として内容カラム全幅の帯を描画。
  *   mobile で bottomNav 表示時は `mb-20 shell:mb-0` で帯を BottomNav の上に押し上げる
- * - bottomNav: AppShell が `shell:hidden` でラップ
+ * - bottomNav: AppShell が `shell:hidden` でラップ。入れ物に目印 `data-ds-bottom-nav` を付け、Toast はこれを見て
+ *   狭い幅ではナビの上に出る (高さ h-16 が前提。Toast.tsx の layerStyles、#195)
  *
  * @see AppShellProps for usage examples.
  */
@@ -212,7 +214,10 @@ export const AppShell: React.FC<AppShellProps> = ({
           </footer>
         )}
       </div>
-      {renderBottomNav && <div className="shell:hidden">{bottomNav}</div>}
+      {/* data-ds-bottom-nav は Toast の目印: 文書にこれがあって中身の DOM があり、幅が shell 未満のとき、Toast はナビの上に出る
+          (Toast.tsx の layerStyles、#195)。上げないのはナビの部品が null・false・空の fragment を返して入れ物が空のときだけ。
+          ナビを出さない画面では、showBottomNav={false} にするか、ナビの部品が null を返す */}
+      {renderBottomNav && <div data-ds-bottom-nav="" className="shell:hidden">{bottomNav}</div>}
     </div>
   );
 };

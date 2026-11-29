@@ -104,15 +104,17 @@ AppShell は受け取った props をそのまま render するだけ、router �
 
 ### 3. BottomNav の fixed positioning
 
-`BottomNav` slot の中身は `fixed bottom-0` を **consumer 側で適用**。AppShell はクリアランス (mobile main `pb-20`) のみ担当する。
+`BottomNav` slot の中身は `fixed bottom-0` を **consumer 側で適用**。AppShell はクリアランス (mobile main `pb-20`) のみ担当する。高さは `h-16` が前提 (クリアランスと Toast の位置がこの高さで決まる)。下のナビを出している間 (`< shell`)、`<ToastProvider>` の Toast はナビに重ねず、その上に出る (使う側は何も書かない)。上げないのは、ナビの部品が `null`・`false`・空の fragment を返して入れ物が空のときだけ。空白の文字・`display: none` や高さ 0 の要素を返したとき、使う側がナビ自身を別の幅で隠したとき (ナビに `md:hidden` など) は、ナビが見えなくても上がる。ナビを出さない画面では、`showBottomNav={false}` にするか、ナビの部品が `null` を返す。
 
 ```tsx
 const BottomNav = () => (
-  <nav className="fixed bottom-0 left-0 right-0 z-40 ...">
-    {/* ... */}
+  <nav className="fixed bottom-0 left-0 right-0 z-sticky pb-[env(safe-area-inset-bottom)] ...">
+    <div className="flex items-center justify-around h-16">{/* ... */}</div>
   </nav>
 );
 ```
+
+行の高さは `h-16`、iPhone のホームバーの分の余白 (`padding-bottom: env(safe-area-inset-bottom)`) はナビ自身が持つ。Toast はナビの高さ 64px + safe-area の分だけ上がるので、ナビがこの余白を持たないと、iPhone ではナビと Toast の間が空きすぎる。
 
 ### 4. content 制約の 2 層 (`contentMax` = 枠 / Center = 読み列) と `layout`
 

@@ -12,7 +12,7 @@ import { ConfirmDialog } from '../ConfirmDialog';
 import { FormDialog } from '../FormDialog';
 import { Menu } from '../Menu';
 import { Popover } from '../Popover';
-import { expectRunWidth } from '../../../.storybook/narrow-play';
+import { NARROW_RUN, expectRunWidth } from '../../../.storybook/narrow-play';
 
 /**
  * Toast stories — VR 集約モデル (§5-3) + overlay 特例 (§7-10)
@@ -20,9 +20,9 @@ import { expectRunWidth } from '../../../.storybook/narrow-play';
  * 出し方は `useToast()` だけで、秒数は部品が決める (使う側に止める手段は無い)。撮影・axe・フォーカスの輪の検査のあいだ
  * 出した Toast を残すため、撮影する story は内側の `ToastStoryContext` (公開しない、`components/_internal/toastStory.tsx`) で
  * タイマーを止める (`frozen`)。Overview はさらに置き場をその場に置き (`inline`)、いくつもの形を 1 枚に並べる。
- * 置き場所 (画面の下の中央・下のナビに重ねる) は EdgeCases で撮る。どちらも幅で見え方が変わる
- * (ボタンが下の段に落ちる・下のナビに重なる) ので `[375, 1280]`。
- * 秒数・払う・枚数・フォーカスの戻り (#176)・dialog の上 (#169) は、撮影しない play で守る。
+ * 置き場所 (画面の下の中央・狭い幅は下のナビの上) は EdgeCases で撮る。どちらも幅で見え方が変わる
+ * (ボタンが下の段に落ちる・下のナビの上に出る) ので `[375, 1280]`。
+ * 秒数・払う・枚数・フォーカスの戻り (#176)・dialog の上 (#169)・下のナビに重ねない (#195) は、撮影しない play で守る。
  */
 // Props 表 (guideline の <ArgTypes>) に `ToastProvider` の children と `showToast()` に渡すもの (ToastOptions) の
 // JSDoc を出すため、meta の component は描かない表の部品 (ToastPropsTable) にしている
@@ -173,10 +173,10 @@ export const Overview: Story = {
   },
 };
 
-// ── 3. EdgeCases (視覚回帰対象) — 置き場所: 画面の下の中央、下のナビに重ねる ──
+// ── 3. EdgeCases (視覚回帰対象) — 置き場所: 画面の下の中央、狭い幅は下のナビの上 ──
 
 const MockBottomNav = () => (
-  <nav className="fixed bottom-0 left-0 right-0 z-sticky bg-surface border-t border-border-subtle shadow-sm">
+  <nav className="fixed bottom-0 left-0 right-0 z-sticky pb-[env(safe-area-inset-bottom)] bg-surface border-t border-border-subtle shadow-sm">
     <div className="flex items-center justify-around h-16">
       <Link href="#" size="sm" className="flex-col px-3 py-1"><Icon name="home" />ホーム</Link>
       <Link href="#" size="sm" className="flex-col px-3 py-1"><Icon name="list_alt" />予約一覧</Link>
@@ -192,7 +192,7 @@ export const EdgeCases: Story = {
     docs: {
       description: {
         story:
-          '置き場所 (幅 375・1280)。どの幅も画面の下の中央 (広い幅は最大 28rem)。狭い幅は AppShell の下のナビを避けずに重ねる。できなかった (残る) の上に、新しいできた。タイマーは止めている。',
+          '置き場所 (幅 375・1280)。どの幅も画面の下の中央 (広い幅は最大 28rem)。狭い幅は AppShell の下のナビに重ねず、ナビの上に出す (ナビの上端と 16px あける)。できなかった (残る) の上に、新しいできた。タイマーは止めている。',
       },
     },
   },
@@ -200,7 +200,7 @@ export const EdgeCases: Story = {
     <ToastStoryContext.Provider value={{ frozen: true }}>
       <ToastProvider>
         <AppShell header={<div className="px-4 h-16 flex items-center type-item-title">予約</div>} bottomNav={<MockBottomNav />}>
-          <p className="type-body p-4">下のナビ (狭い幅だけ出る) に Toast が重なる。</p>
+          <p className="type-body p-4">下のナビ (狭い幅だけ出る) があると、Toast はナビの上に出る (重ねない)。</p>
         </AppShell>
         <Fire
           toasts={[
@@ -615,6 +615,179 @@ export const NarrowLongContent: StoryObj = {
     await expect(items.length).toBe(3);
     for (const item of items) expectInside(item);
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+
+// ── 撮影しない: 下のナビに重ねない (#195) ──────────────────
+
+const NAV_ITEMS = ['ホーム', '予約一覧', 'マイページ'] as const;
+
+/** 押すと結果が分かる下のナビ (AppShell の bottomNav。使う側と同じく `fixed bottom-0`・safe-area の余白・高さ h-16 の行) */
+function ResultBottomNav({ onPress }: { onPress: (label: string) => void }) {
+  return (
+    <nav aria-label="下のナビ" className="fixed bottom-0 left-0 right-0 z-sticky pb-[env(safe-area-inset-bottom)] bg-surface border-t border-border-subtle shadow-sm">
+      <div className="flex items-center justify-around h-16">
+        {NAV_ITEMS.map((label) => (
+          <Button key={label} variant="tertiary" size="sm" onClick={() => onPress(label)}>
+            {label}
+          </Button>
+        ))}
+      </div>
+    </nav>
+  );
+}
+
+/** 画面によって何も描かない (null を返す) 下のナビの部品。AppShell には bottomNav を渡したまま、目印の入れ物は空になる */
+const NullBottomNav = () => null;
+
+/** AppShell + 押すと結果が分かる下のナビ。ページのボタンで Toast を出す・確認を開く */
+function BottomNavDemo({ withDialog = false, navReturnsNull = false }: { withDialog?: boolean; navReturnsNull?: boolean }) {
+  const { showToast } = useToast();
+  const [log, setLog] = React.useState<string[]>([]);
+  const [open, setOpen] = React.useState(false);
+  const fire = () => {
+    showToast({ variant: 'error', message: '座席を確保できませんでした', action: { label: '再試行', onClick: noop } });
+    showToast({ message: 'アーカイブしました', action: { label: '元に戻す', onClick: noop } });
+  };
+  return (
+    <AppShell
+      header={<div className="px-4 h-16 flex items-center type-item-title">予約</div>}
+      bottomNav={navReturnsNull ? <NullBottomNav /> : <ResultBottomNav onPress={(label) => setLog((l) => [...l, label])} />}
+    >
+      <div className="flex flex-col items-start gap-4">
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={fire}>Toast を出す</Button>
+          {withDialog && <Button onClick={() => setOpen(true)}>確認を開く</Button>}
+        </div>
+        <p className="type-caption text-onSurface-subtle" data-testid="log">
+          {log.join(' / ') || '（まだ何も押していない）'}
+        </p>
+      </div>
+      {withDialog && (
+        <ConfirmDialog
+          open={open}
+          onClose={() => setOpen(false)}
+          onConfirm={() => setOpen(false)}
+          title="予約を取り消しますか？"
+          confirmLabel="取り消す"
+          cancelLabel="やめる"
+        >
+          <div className="flex flex-col items-start gap-2">
+            <span>取り消すと元に戻せません。</span>
+            <Button variant="secondary" onClick={fire}>Toast を出す (確認)</Button>
+          </div>
+        </ConfirmDialog>
+      )}
+    </AppShell>
+  );
+}
+
+/** 出ている Toast の面 (消える途中のものは数えない) */
+function shownToasts(): HTMLElement[] {
+  return Array.from(document.querySelectorAll<HTMLElement>('[data-ds-toast-layer] [aria-live] > [data-ds-root]')).filter(
+    (e) => e.dataset.state !== 'exiting',
+  );
+}
+
+/** 出ている Toast の一番下の端 */
+const toastsBottom = () => Math.max(...shownToasts().map((e) => e.getBoundingClientRect().bottom));
+
+/**
+ * ナビの上端と Toast の下端の間。部品はナビの高さを h-16 (theme(spacing.16) = 64px) とみなして 16px あける。
+ * ナビに上の枠線 (1px) があると、ナビの上端はその分だけ上にあり、間は 15px になる (使う側のナビも同じ形)
+ */
+async function expectGapAboveNav(nav: HTMLElement) {
+  const gap = nav.getBoundingClientRect().top - toastsBottom();
+  await expect(gap).toBeGreaterThanOrEqual(15);
+  await expect(gap).toBeLessThanOrEqual(16);
+}
+
+export const NarrowAboveBottomNav: StoryObj = {
+  globals: NARROW_RUN,
+  parameters: {
+    layout: 'fullscreen',
+    chromatic: { disableSnapshot: true },
+    docs: {
+      description: {
+        story:
+          '守る play (撮影しない、幅 375、#195)。AppShell の下のナビがあると、Toast はナビに重ねずその上に出る (ナビの上端と 16px あける)。Toast が出ている間も、ナビの 3 つのボタンはそれぞれの真ん中が押せる。',
+      },
+    },
+  },
+  render: () => (
+    <ToastStoryContext.Provider value={{ frozen: true }}>
+      <ToastProvider>
+        <BottomNavDemo />
+      </ToastProvider>
+    </ToastStoryContext.Provider>
+  ),
+  play: async () => {
+    await expectRunWidth();
+    await userEvent.click(screen.getByRole('button', { name: 'Toast を出す' }));
+    await waitFor(() => expect(shownToasts().length).toBe(2));
+    const nav = screen.getByRole('navigation', { name: '下のナビ' });
+    // Toast の下端は、ナビの上端より上 (間は 16px。ナビの上の枠線の分で 15px)
+    await expect(toastsBottom()).toBeLessThan(nav.getBoundingClientRect().top);
+    await expectGapAboveNav(nav);
+    // 文字の大きさの設定 (根の font-size) を変えても、px のナビとずれない (上げる量を rem で書かない)
+    const root = document.documentElement;
+    const saved = root.style.fontSize;
+    try {
+      for (const size of ['20px', '12px']) {
+        root.style.fontSize = size;
+        // test-runner は動きを減らす設定を強制し、preset がすべての要素の transition-duration を 0.01ms にする
+        // (transition-property は既定の all)。根の文字の大きさも一瞬だけ動くので、狙った値になってから測る
+        await waitFor(() => expect(getComputedStyle(root).fontSize).toBe(size));
+        await expectGapAboveNav(nav);
+      }
+    } finally {
+      root.style.fontSize = saved;
+    }
+    // ナビの 3 つのボタン: 真ん中の点に当たるのがそのボタン (Toast ではない)。その点にあるものを押すと、結果が変わる
+    for (const label of NAV_ITEMS) {
+      const button = screen.getByRole('button', { name: label });
+      const r = button.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      await expect(hit !== null && button.contains(hit)).toBe(true);
+      await userEvent.click(hit as HTMLElement);
+      await expect(screen.getByTestId('log')).toHaveTextContent(label);
+    }
+    await expect(screen.getByTestId('log')).toHaveTextContent(NAV_ITEMS.join(' / '));
+    // Toast は残っている (押せたのは、Toast が消えたからではない)
+    await expect(shownToasts().length).toBe(2);
+  },
+};
+
+export const NarrowNullBottomNav: StoryObj = {
+  globals: NARROW_RUN,
+  parameters: {
+    layout: 'fullscreen',
+    chromatic: { disableSnapshot: true },
+    docs: {
+      description: {
+        story:
+          '守る play (撮影しない、幅 375、#195)。AppShell に渡した下のナビの部品が、その画面では何も描かない (null を返す) ときは、Toast を上げない (下端は今までどおり、画面の下から 16px)。',
+      },
+    },
+  },
+  render: () => (
+    <ToastStoryContext.Provider value={{ frozen: true }}>
+      <ToastProvider>
+        <BottomNavDemo navReturnsNull />
+      </ToastProvider>
+    </ToastStoryContext.Provider>
+  ),
+  play: async () => {
+    await expectRunWidth();
+    // 目印の入れ物はあるが、空
+    const mark = document.querySelector('[data-ds-bottom-nav]');
+    await expect(mark).not.toBeNull();
+    await expect(mark!.childNodes.length).toBe(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Toast を出す' }));
+    await waitFor(() => expect(shownToasts().length).toBe(2));
+    const host = shownToasts()[0].closest<HTMLElement>('[data-ds-toast-layer]')!;
+    await expect(host.getBoundingClientRect().bottom).toBeCloseTo(window.innerHeight, 0);
+    await expect(window.innerHeight - toastsBottom()).toBeCloseTo(16, 0);
   },
 };
 
@@ -1156,5 +1329,42 @@ export const OverDialogUnmount: StoryObj = {
     await userEvent.click(screen.getByRole('button', { name: '内側の Provider を外す' }));
     await waitFor(() => expect(document.body.textContent).not.toContain('内側の知らせ'));
     await expect(dialog.querySelector('[data-ds-toast-layer]')).toBeNull();
+  },
+};
+
+export const NarrowOverDialogBottomNav: StoryObj = {
+  globals: NARROW_RUN,
+  parameters: {
+    layout: 'fullscreen',
+    chromatic: { disableSnapshot: true },
+    docs: {
+      description: {
+        story:
+          '守る play (撮影しない、幅 375、#169・#195)。下のナビのある AppShell の上で dialog を開いている間は、置き場が dialog の中に移り、下端は今までどおり 0 (ナビは dialog の後ろにある)。閉じるとページへ戻り、またナビの上に出る。',
+      },
+    },
+  },
+  render: () => (
+    <ToastStoryContext.Provider value={{ frozen: true }}>
+      <ToastProvider>
+        <BottomNavDemo withDialog />
+      </ToastProvider>
+    </ToastStoryContext.Provider>
+  ),
+  play: async () => {
+    await expectRunWidth();
+    await userEvent.click(screen.getByRole('button', { name: '確認を開く' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Toast を出す (確認)' }));
+    await waitFor(() => expect(shownToasts().length).toBe(2));
+    await expectUsable('座席を確保できませんでした', '予約を取り消しますか？');
+    // dialog の中: 置き場の下端は画面の下端 (0)、Toast の下端はそこから余白 16px
+    const host = shownToasts()[0].closest<HTMLElement>('[data-ds-toast-layer]')!;
+    await expect(host.getBoundingClientRect().bottom).toBeCloseTo(window.innerHeight, 0);
+    await expect(window.innerHeight - toastsBottom()).toBeCloseTo(16, 0);
+    // 閉じるとページへ戻り、ナビの上に出る
+    await userEvent.click(screen.getByRole('button', { name: 'やめる' }));
+    await waitFor(() => expect(document.querySelector('dialog[open]')).toBeNull());
+    await expectUsable('座席を確保できませんでした', null);
+    await expectGapAboveNav(screen.getByRole('navigation', { name: '下のナビ' }));
   },
 };

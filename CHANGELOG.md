@@ -7,6 +7,10 @@
 
 ## [Unreleased]
 
+## [8.0.1] - 2026-11-29
+
+**Toast が、狭い幅で AppShell の下のナビに重ならなくなった (#195)** 修正のリリース。知らせが出ている間もナビが押せる。使う側は何も書かなくてよく、8.0.0 からの移行で直す所は無い。
+
 ### Fixed
 
 - **Toast: 狭い幅で AppShell の下のナビに重なり、知らせが出ている間ナビのボタンが押せなかった** (#195): 下のナビがあるときは、ナビに重ねず、その上に出す (ナビの上端と 16px あける)。使う側は何も書かない (prop は足していない)。CSS だけで決める: 文書に AppShell の下のナビの入れ物 (`data-ds-bottom-nav`) があって空でなく、幅が `shell` 未満で、置き場が dialog の中に移っていない (`popover` が無い) ときだけ、置き場の下端を `calc(64px + env(safe-area-inset-bottom))` (`theme(spacing.16)`。ナビの高さ `h-16` と同じ値で、文字の大きさの設定に左右されない。iPhone のホームバーの分はナビ自身が `padding-bottom: env(safe-area-inset-bottom)` で持つ前提。AppShell の main の `pb-20` と同じ前提) に上げ、下の余白を 16px にする。上げないのは、ナビの部品が `null`・`false`・空の fragment を返して入れ物が空のときだけ。空白の文字・`display: none` や高さ 0 の要素を返したとき、使う側がナビ自身を別の幅で隠したとき (ナビに `md:hidden` など) は、ナビが見えなくても上がる。ナビを出さない画面では、`showBottomNav={false}` にするか、ナビの部品が `null` を返す
@@ -991,7 +995,8 @@ Storybook サイドバーから新 id を確認のうえ、外部ドキュメン
 
 CHANGELOG 整備前のバージョン。詳細は git log を参照。
 
-[Unreleased]: https://github.com/kawachiryuya/design-system/compare/v8.0.0...HEAD
+[Unreleased]: https://github.com/kawachiryuya/design-system/compare/v8.0.1...HEAD
+[8.0.1]: https://github.com/kawachiryuya/design-system/compare/v8.0.0...v8.0.1
 [8.0.0]: https://github.com/kawachiryuya/design-system/compare/v7.0.0...v8.0.0
 [7.0.0]: https://github.com/kawachiryuya/design-system/compare/v6.0.1...v7.0.0
 [6.0.1]: https://github.com/kawachiryuya/design-system/compare/v6.0.0...v6.0.1

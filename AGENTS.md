@@ -33,7 +33,7 @@ Claude Code / Cursor などの AI コーディングエージェントが本リ�
 | テキストの装飾的階層 | `<Typography>` | `<h1>` 直書きより推奨 |
 | ローディング | `<Spinner>` または `<Skeleton>` | 待機状態の見せ方で使い分け |
 | スクリーンリーダ専用テキスト | `<VisuallyHidden>` | icon-only Button の補助ラベル / live region |
-| 確認 (操作を実行する前に確かめる。外を押しても閉じない) | `<ConfirmDialog>` | どの幅でも中央のカード。見出し・短い説明・取り消しと確定のボタン (部品が持つ)。戻せない操作は `destructive`。入力があるなら FormDialog |
+| 確認 (操作を実行する前に確認する。外を押しても閉じない) | `<ConfirmDialog>` | どの幅でも中央のカード。見出し・短い説明・取り消しと確定のボタン (部品が持つ)。戻せない操作は `destructive`。入力があるなら FormDialog |
 | 作業 (ひとまとまりの入力をして確定する。外を押しても閉じない) | `<FormDialog>` | 狭い幅 (640px 未満) は画面いっぱい、広い幅は中央の大きいカード (CSS の `sm:` で決まる)。中身は `<form>`、取り消しと確定のフッターは部品が持つ。入力の無い長い中身は入れない (補足は Popover、長い文は別のページ) |
 | 補足 (押した要素についての説明・軽い操作。外を押すと閉じる) | `<Popover>` | 狭い幅 (640px 未満) は下から、広い幅は押した要素の近くに出る (部品が決める)。見出しの `title` は必須。確認・重要操作は ConfirmDialog、まとまった入力は FormDialog、選択肢から 1 つ選ぶのは Menu |
 | 選ぶ (押した要素に属する選択肢・操作から 1 つ。選んだら閉じる) | `<Menu>` | 狭い幅 (640px 未満) は下から、広い幅は押した要素の近くに出る (部品が決める)。「1 つ選ぶ」(`selected` でチェック) と「操作の一覧」。フォームの欄で値を送るのは Select |
@@ -215,7 +215,7 @@ primitive 色に半透明を載せた overlay (`state.hover-primary` 等) は、
 - **ホバーと重なったときは何も足さない** (フォーカスの輪が上。すき間にホバーの色が見える)
 - **書かない**: `focus:outline-none` / `focus-visible:ring-*` / `ring-offset-*` / `focus:bg-*` / `focus:border-*` などの直書き (lint が弾く、§3-7)。輪の見た目を product で変えるときは CSS 変数 (`--focus-ring-width` / `--focus-ring-offset` / `--color-border-focus`) を上書きする
 - 目標: WCAG 2.4.13 (Focus Appearance、AAA) 相当を目安にする (準拠は名乗らない)。AA の 2.4.7 (見える) と 1.4.11 (非テキスト 3:1) は必ず満たす (`border.focus` × 各下地を `check:contrast` が検査)
-- **検査**: 書き方は lint が縛り (§3-7)、描画後に輪が出ているか (形・太さ・色) は部品の story を Tab で進む検査が確かめる (§8-4、`test-storybook`。`verify` には入らない)
+- **検査**: 書き方は lint が縛り (§3-7)、描画後に輪が出ているか (形・太さ・色) は部品の story を Tab で進む検査が確認する (§8-4、`test-storybook`。`verify` には入らない)
 
 **3-3. `bg.default` は brand から独立した中性 canvas**
 
@@ -815,7 +815,7 @@ WCAG 2.1 の POUR 原則 (Perceivable / Operable / Understandable / Robust) に�
 - すべてのインタラクティブ要素は **Tab / Shift+Tab / Enter / Space / Escape** で操作可能
 - `tabindex` は **0 または -1 のみ**。`1` 以上は予測不能のため禁止。視覚順序と DOM 順序を一致させ tabindex で順序制御しない
 - **領域そのものに Tab で止めるのは、止める理由があるときだけ** (#136): 理由は (a) 中身が Tab で来られる要素で始まらないタブのパネル (中に押せるものが無い、または文章などの後に押せるものがある。WAI-ARIA APG のタブの作法と同じ。Tab だけで進む読み上げの人が文章を飛ばさないため)、(b) 実際に縦か横にスクロールでき、かつ中に Tab で来られる要素が無い領域 (キーボードでスクロールするため。axe の scrollable-region-focusable と同じ条件) の 2 つ。「Tab で来られる」には `:disabled` (`<fieldset disabled>` の中を含む)・`visibility: hidden`・閉じた `<details>` の中 (その summary を除く)・inert の中・表示されないものを数えない。領域そのものにフォーカスがある間は tabindex を外さない (外すとフォーカスが body に飛ぶ。フォーカスが外れたときに外す)。`tabIndex={0}` を固定で書かず、[`components/_internal/useFocusStop.ts`](./components/_internal/useFocusStop.ts) で描画後に測る (中身の変化・リサイズに追従する。Tabs のパネル / SplitPane の領域)。意味のない所にフォーカスが来ると、キーボードの人は何もできないまま Tab を 1 回余計に押す。止まるかどうかで中身が動かないよう、輪のための余白は止まらないときも同じにする
-- ↑↓←→ での内部移動: Tabs / Radio / Menu 等の同列要素を持つ composite で実装 (各 component の guideline のアクセシビリティ節に操作を書く。自前で実装している部品 (Tabs / Menu / SegmentedControl) は Playground の play test で確かめる。ネイティブの radio に任せている Radio は対象外)
+- ↑↓←→ での内部移動: Tabs / Radio / Menu 等の同列要素を持つ composite で実装 (各 component の guideline のアクセシビリティ節に操作を書く。自前で実装している部品 (Tabs / Menu / SegmentedControl) は Playground の play test で確認する。ネイティブの radio に任せている Radio は対象外)
 - ヘッダーの大きいページでは「メインコンテンツへスキップ」を `<a href="#main">` で先頭に置く
 
 ### 8-3. フォーカス管理
@@ -849,18 +849,18 @@ CI の **Run Storybook tests** ステップで、全 Story を [`@storybook/test
 | 宣言 | 意味 | 読むもの |
 |---|---|---|
 | `parameters.chromatic.viewports` (§9-4) | 「この幅では別の見え方になる」= **見る幅**。撮影する story (Overview / EdgeCases) に書く | Chromatic の撮影・**axe**・フォーカスの輪の検査。既定の幅で見た後、宣言の残りの幅でも見る (落ちたときの報告に `[幅 375px]` が付く)。宣言は撮影と検査で 1 つにし、検査のための宣言を別に持たない |
-| `globals: { viewport: { value: '375-667' } }` (Storybook の viewport、[`.storybook/narrow-play.ts`](./.storybook/narrow-play.ts) の `NARROW_RUN`) | **走る幅**。その幅の操作を確かめる story (撮影しない) に書く | test-runner が描く前 (preVisit) にその幅にし、**play**・axe・輪の検査をその幅で走らせ、終わったら元の幅に戻す (次の story に持ち越さない)。人が Storybook で開いても、その幅に固定して見える。値は `'幅-高さ'` (px) の形だけを読み、読めない値は落とす |
+| `globals: { viewport: { value: '375-667' } }` (Storybook の viewport、[`.storybook/narrow-play.ts`](./.storybook/narrow-play.ts) の `NARROW_RUN`) | **走る幅**。その幅の操作を確認する story (撮影しない) に書く | test-runner が描く前 (preVisit) にその幅にし、**play**・axe・輪の検査をその幅で走らせ、終わったら元の幅に戻す (次の story に持ち越さない)。人が Storybook で開いても、その幅に固定して見える。値は `'幅-高さ'` (px) の形だけを読み、読めない値は落とす |
 
-- **play は幅ごとに story を分ける**。1 つの play には 1 つの幅の期待だけを書き、play の中で幅を見て分けない (どちらの幅で何を守っているかが読めず、片方の枝が走らないまま通ることがあるため)。広い幅の play は今までどおり宣言なし (1280px)、狭い幅は `Narrow*` の名前で別の story にする (Menu の NarrowSheet / NarrowConfirm / NarrowReturnFocus、Popover の NarrowSheet、FormDialog の NarrowFullScreen、ConfirmDialog の NarrowButtons、Toast の NarrowAboveBottomNav / NarrowNullBottomNav / NarrowOverDialogBottomNav。どれも `chromatic.disableSnapshot`)。`render` は既存の `ScenarioDemo` 等を使い回す。play の最初に `expectRunWidth()` で、本当にその幅で走っているかを確かめる (宣言が効かずに既定の幅のまま通る、を防ぐ)
+- **play は幅ごとに story を分ける**。1 つの play には 1 つの幅の期待だけを書き、play の中で幅を見て分けない (どちらの幅で何を守っているかが読めず、片方の枝が走らないまま通ることがあるため)。広い幅の play は今までどおり宣言なし (1280px)、狭い幅は `Narrow*` の名前で別の story にする (Menu の NarrowSheet / NarrowConfirm / NarrowReturnFocus、Popover の NarrowSheet、FormDialog の NarrowFullScreen、ConfirmDialog の NarrowButtons、Toast の NarrowAboveBottomNav / NarrowNullBottomNav / NarrowOverDialogBottomNav。どれも `chromatic.disableSnapshot`)。`render` は既存の `ScenarioDemo` 等を使い回す。play の最初に `expectRunWidth()` で、本当にその幅で走っているかを確認する (宣言が効かずに既定の幅のまま通る、を防ぐ)
 - **狭い幅の play の書き方**: 下から出る面は開いてから 300ms ポインタを受け付けないので、指・マウスで面の中を押す前に `afterOpenGuard()` で待つ (動きの終わりを待つのではなく、時間の決まりそのもの)。開閉の終わりは `waitFor` で条件 (`dialog.open`・位置) を待ち、固定の時間で待たない。合成の Esc ではブラウザが dialog に cancel を出さないので `pressEscape()` (cancel を送る)、背景を押すのは `pressBackdrop()`。どれも `.storybook/narrow-play.ts`
-- **動きを減らす設定の強制を外す例外**: test-runner は全 story で `prefers-reduced-motion: reduce` を強制する (flake を避けるため)。動きがあるときにだけ通る道 (下から出る面が閉じる動きの間に次の dialog・面が開き、ブラウザが覚える「開く前のフォーカス」が面の中の項目になる) を守る play は、story の `parameters.reducedMotion = { disable: true }` (理由コメント必須) で外し、最初に `expectMotion()` で確かめる。今は Menu の NarrowConfirm (`returnFocusRef`) と NarrowReturnFocus (下から出る面の戻し) だけ。動きが無いと面はすぐ閉じてフォーカスが入口に戻ってから次が開くので、戻す仕組みを外しても通ってしまう
-- **狭い幅でだけ出る押せる要素・面を足したら**、撮影する story の `chromatic.viewports` にその幅があること (axe と輪の検査が見る) と、その操作を守る `Narrow*` の story があることを確かめる
+- **動きを減らす設定の強制を外す例外**: test-runner は全 story で `prefers-reduced-motion: reduce` を強制する (flake を避けるため)。動きがあるときにだけ通る道 (下から出る面が閉じる動きの間に次の dialog・面が開き、ブラウザが覚える「開く前のフォーカス」が面の中の項目になる) を守る play は、story の `parameters.reducedMotion = { disable: true }` (理由コメント必須) で外し、最初に `expectMotion()` で確認する。今は Menu の NarrowConfirm (`returnFocusRef`) と NarrowReturnFocus (下から出る面の戻し) だけ。動きが無いと面はすぐ閉じてフォーカスが入口に戻ってから次が開くので、戻す仕組みを外しても通ってしまう
+- **狭い幅でだけ出る押せる要素・面を足したら**、撮影する story の `chromatic.viewports` にその幅があること (axe と輪の検査が見る) と、その操作を守る `Narrow*` の story があることを確認する
 
 **フォーカスの輪の検査** (#139、[`.storybook/focus-ring-check.ts`](./.storybook/focus-ring-check.ts)): 同じステップで、出荷する部品の story (`Primitives/*` / `Composites/*`) について、(1) **検査を始めた時点でフォーカスがある要素** (部品がプログラムから移したフォーカス。Shift を押してキーボードで操作した状態にしてから見る) と、(2) 文書の先頭から **Tab キーで順に来る要素** の、描画後の outline を見る。合格は「実線・2px 以上・色が `border.focus`、または濃い塗りの内側 (outline-offset が負) の `onSurface.inverse`」(§3-2「フォーカスの規則」)。lint (§3-7) は書き方を縛るだけなので、こちらで「フォーカスが来るのに何も出ない」「ブラウザ任せの輪 (`outline-style: auto`)」「決めた色以外の輪」を捕まえる。
 
 - **矢印キーで中を動く部品** (Tabs のタブ / Menu の項目 / SegmentedControl / Radio): 検査は Tab で来る 1 つ (選択中など) だけを見る。矢印キーでだけ来る項目は、Tab で来る項目と同じクラスなら代表させてよい。**形が違う項目は、それが Tab で来る状態を story に用意する** (SegmentedControl: 選択中は `focus-ring-on-fill`、未選択は `focus-ring-inset`。何も選ばれていないと先頭の未選択が Tab の止まり先になるので、Overview にその行を置いている)
 - **overlay**: 検査はトリガーを押して開く操作をしない。見るのは story が開いた状態で描いている分だけ: Overview が `open` / `defaultOpen` で描いているもの (ConfirmDialog / FormDialog / Popover / Menu / Tooltip の中の要素) と、play の最後に開いたまま残したもの。story が `open` で直接開いた状態は、ポインタで開いたものとは扱わないので輪が出る (§3-2「フォーカスの規則」の「ポインタで開いた重なり」)。**Tab の順に入らないプログラムからのフォーカスは、開いたまま残して (1) で見せる** (Popover: 中に押せるものが無いと、広い幅はパネル自体、狭い幅は下から出る面そのものにフォーカスが移る。広い幅は Playground の play が最後にキーボードで開いて残す。クリックの後のプログラムからのフォーカスは `:focus-visible` にならないことがあるので、キーボードで開く。両方の幅は、文だけの中身を `open` で開いた OverviewTextOnly が `[375, 1280]` の宣言で見せる)
-- **幅で構造が変わる story**: 既定の幅 (1280px) で見た後、story が `parameters.chromatic.viewports` (§9-4) で宣言している残りの幅 (今は AppShell / TwoColumn / SplitPane の EdgeCases と、Menu の Overview / OverviewSingleChoice・Popover の Overview / OverviewTextOnly・ConfirmDialog の Overview / OverviewDestructive・FormDialog の Overview / EdgeCases・Toast の Overview / EdgeCases の 375px) でも同じ検査をする (#152。axe も同じ宣言を読む、上の「幅で構造が変わる story」)。狭い幅でだけ出る要素 (AppShell の下のナビ等) は既定の幅では Tab が来ないため。走る幅を宣言した story (`globals.viewport`) は、その幅で見る。**狭い幅でだけ出る押せる要素を足したら、その story の `chromatic.viewports` にその幅があることを確かめる** (無ければ検査は見ない)。落ちたときの報告には `[幅 375px]` が付く
+- **幅で構造が変わる story**: 既定の幅 (1280px) で見た後、story が `parameters.chromatic.viewports` (§9-4) で宣言している残りの幅 (今は AppShell / TwoColumn / SplitPane の EdgeCases と、Menu の Overview / OverviewSingleChoice・Popover の Overview / OverviewTextOnly・ConfirmDialog の Overview / OverviewDestructive・FormDialog の Overview / EdgeCases・Toast の Overview / EdgeCases の 375px) でも同じ検査をする (#152。axe も同じ宣言を読む、上の「幅で構造が変わる story」)。狭い幅でだけ出る要素 (AppShell の下のナビ等) は既定の幅では Tab が来ないため。走る幅を宣言した story (`globals.viewport`) は、その幅で見る。**狭い幅でだけ出る押せる要素を足したら、その story の `chromatic.viewports` にその幅があることを確認する** (無ければ検査は見ない)。落ちたときの報告には `[幅 375px]` が付く
 - **範囲に入れていないもの**: Tokens / Principles (UI ではない)。Tab で 1 つも要素に来ない story (表示だけの部品) は何も見ずに通る
 - **例外**: `FOCUS_RING_EXEMPT` ([`.storybook/test-runner.ts`](./.storybook/test-runner.ts)) に component 単位で理由付きで列挙する (`TODO(focus):` 付きは既知 finding)。story 単位は `parameters.focusRing = { disable: true }` (理由コメント必須)
 
@@ -1002,7 +1002,7 @@ CI の **Run Storybook tests** ステップで、全 Story を [`@storybook/test
   - **M = 3 ヶ月** (気づく→自分のサイクルに組む→走らせる の計画レイテンシ。保守的・大規模採用者向けは 6 ヶ月)。
 - **信号 (3 点セット必須)**: dev 限定 `console.warn` ([`components/_internal/deprecate.ts`](./components/_internal/deprecate.ts)、本番 no-op・warn-once) + `@deprecated` JSDoc + CHANGELOG。
 - **非推奨ごとに codemod / 移行手順を必須**にする (短い窓を正当化しているのはこれ。codemod 無しなら窓を伸ばす)。
-- **例外 — 外に利用者がいない間は、すぐ消してよい** (#157)。利用側が持ち主の手元のプロダクトだけの間は、非推奨の期間を置かずに MAJOR で直接消してよい (`DropdownMenu` → `Menu`、`Modal` → `ConfirmDialog`・`FormDialog` がこの例)。移行手順は CHANGELOG の ⚠ BREAKING CHANGES に必ず書く。古い名前と新しい名前を二重に持つ期間を作らないため。外に利用者ができたら、この例外は使わず上の窓に戻す。
+- **例外 — 外に利用者がいない間は、すぐ消してよい** (#157)。利用側がオーナーの手元のプロダクトだけの間は、非推奨の期間を置かずに MAJOR で直接消してよい (`DropdownMenu` → `Menu`、`Modal` → `ConfirmDialog`・`FormDialog` がこの例)。移行手順は CHANGELOG の ⚠ BREAKING CHANGES に必ず書く。古い名前と新しい名前を二重に持つ期間を作らないため。外に利用者ができたら、この例外は使わず上の窓に戻す。
 
 ### 10-6. 3 つの versioned 契約 (#63)
 

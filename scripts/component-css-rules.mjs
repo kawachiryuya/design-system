@@ -17,6 +17,7 @@ export const COMPONENT_RULES = [
   { selector: '.ds-checkbox:checked', props: ['background-image'] },
   { selector: '.ds-checkbox:indeterminate', props: ['background-color', 'background-image'] },
   { selector: '.ds-radio:checked', props: ['box-shadow'] },
+  { selector: '.ds-radio:checked:enabled:hover', props: ['box-shadow'] },
 ];
 
 /** 要る @keyframes: 名前と、段の中で値を持っていなければならない宣言 */

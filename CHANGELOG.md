@@ -9,11 +9,11 @@
 
 ### Fixed
 
-- **Radio: 選んだものにマウスを乗せると、中の点が消えていた** (#180): 点は `box-shadow` (preset の `.ds-radio:checked`、内側 3px の白) で描いていて、ホバーの `box-shadow` (塗りに重ねる黒 8%) がそれを置き換えていた。ホバーの `box-shadow` の先頭に同じ白の 3px を並べ、点を残す。iPhone では、押した後もホバーが残るので、選んだ直後に点が消えて見えていた
+- **Radio: 選んだものにマウスを乗せると、中の点が消えていた** (#180): 点は `box-shadow` (preset の `.ds-radio:checked`、内側 3px の白) で描いていて、ホバーの `box-shadow` (塗りに重ねる黒 8%) がそれを置き換えていた。選んだもののホバーを utility から preset の規則 (`.ds-radio:checked:enabled:hover`) に移し、点と黒 8% を 1 つの `box-shadow` に並べて持つ (点の値は preset の 1 か所)。iPhone では、押した後もホバーが残るので、選んだ直後に点が消えて見えていた
   - **見た目の変化**: 選んだ Radio にホバーしたときだけ。べた塗りの丸 → 点のある丸 (白い輪は白のまま、中の点に黒 8% が重なる)。ホバーしていないときは 1px も変わらない。前後の写真は `docs/pr-photos/180-radio-hover/`
 - **Checkbox: エラーで indeterminate のとき、塗りが緑のままだった** (#180): エラーのときは、checked と同じ赤 (`surface.error`・枠は `border.error-strong`) にする。エラーでない indeterminate は変わらない
   - **story**: Radio の Overview に、ホバーの見本 (選んだもの・選んでいないもの、error も) を、Checkbox の Overview に「Error + indeterminate」を足した (Chromatic の写真が変わる)
-  - **配信契約 (§10-6 (c))**: BREAKING ではない。`dist/styles.css` では、`.checked\:hover\:shadow-…` の Radio の分が新しい値のクラスになり (Checkbox の分は残る)、`.indeterminate\:bg-surface-error`・`.indeterminate\:border-border-error-strong` が増える。`.ds-radio:checked`・`.ds-checkbox:indeterminate` の規則は変えていないので、`scripts/component-css-rules.mjs` の一覧も変えていない
+  - **配信契約 (§10-6 (c))**: BREAKING ではない。`dist/styles.css` では、規則 `.ds-radio:checked:enabled:hover` と、`.indeterminate\:bg-surface-error`・`.indeterminate\:border-border-error-strong` が増える。消える・名前が変わるクラスは無い (`.checked\:hover\:shadow-…` は Checkbox が使うので残る)。足した規則は `scripts/component-css-rules.mjs` の一覧にも足した (2 つの配信の形の両方に出ていることを `check:styles`・`check:preset-styles` が見る)
   - **Semver (§10-1)**: PATCH (バグ修正)。使う側で直す所は無い
 
 ### Changed

@@ -155,17 +155,14 @@ export const Radio = React.forwardRef<HTMLInputElement, RadioProps>(
       error
         ? 'border-border-error-strong checked:bg-surface-error checked:border-border-error-strong'
         : 'border-border-strong checked:bg-surface-primary checked:border-border-focus',
-      // ホバー: 小さい部品なので外側 4px の輪 (白地の規則 brand 8%、error は error 8%)。checked の塗りには黒 8% の inset (AGENTS §3-2)。
-      // 選んだ Radio の点も box-shadow (preset の `.ds-radio:checked`、内側 3px の白) なので、ホバーの box-shadow は
-      // それを置き換える。点を残すため、同じ白の 3px を先頭 (= 上) に並べ、黒 8% はその下に重ねる。preset の値を変えたらここも変える
+      // ホバー: 小さい部品なので外側 4px の輪 (白地の規則 brand 8%、error は error 8%、AGENTS §3-2)。
+      // 選んだもののホバー (塗りに黒 8%) はここに書かない: 点も box-shadow なので、utility で書くと点を置き換えて消す (#180)。
+      // 点と一緒に preset の `.ds-radio:checked:enabled:hover` が持つ (tokens/preset.cjs)
       disabled
         ? 'opacity-disabled cursor-not-allowed'
-        : [
-            error
-              ? 'hover:shadow-[0_0_0_4px_var(--color-state-hover-error)]'
-              : 'hover:shadow-[0_0_0_4px_var(--color-state-hover-primary)]',
-            'checked:hover:shadow-[inset_0_0_0_3px_white,inset_0_0_0_9999px_var(--color-state-hover)]',
-          ].join(' '),
+        : error
+          ? 'hover:shadow-[0_0_0_4px_var(--color-state-hover-error)]'
+          : 'hover:shadow-[0_0_0_4px_var(--color-state-hover-primary)]',
     ]
       .filter(Boolean)
       .join(' ');

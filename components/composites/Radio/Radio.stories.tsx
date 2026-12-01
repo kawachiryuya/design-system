@@ -114,15 +114,15 @@ export const Overview: Story = {
           <Radio name="s-dis" value="weekly" label="毎週" disabled />
         </RadioGroup>
       </Caption>
-      <Caption text="Hover (pseudo 強制。選んだものは点が残り、選んでいないものは外側 4px の輪)">
+      <Caption text="Hover (pseudo 強制)">
         <div id="radio-hover" className="flex flex-col gap-4">
           <RadioGroup legend="ホバー" inline>
-            <Radio name="s-hover" value="a" label="選んだもの" defaultChecked />
-            <Radio name="s-hover" value="b" label="選んでいないもの" />
+            <Radio name="s-hover" value="a" label="選択中" defaultChecked />
+            <Radio name="s-hover" value="b" label="未選択" />
           </RadioGroup>
           <RadioGroup legend="ホバー (error)" inline error errorMessage="選び直してください">
-            <Radio name="s-hover-err" value="a" label="選んだもの" defaultChecked />
-            <Radio name="s-hover-err" value="b" label="選んでいないもの" />
+            <Radio name="s-hover-err" value="a" label="選択中" defaultChecked />
+            <Radio name="s-hover-err" value="b" label="未選択" />
           </RadioGroup>
         </div>
       </Caption>

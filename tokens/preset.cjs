@@ -351,6 +351,7 @@ module.exports = {
         // 選んだ Radio の点: 塗り (surface.primary / error) の内側 3px を白で抜く。
         // Checkbox のチェックの絵 (data URL の SVG で CSS 変数を読めない、白) と揃えて固定の白にする。
         // token (onSurface.inverse) に揃えるのは、Checkbox を別の描き方にするときに 2 つまとめて (#178)
+        // ホバーの box-shadow (Radio.tsx の `checked:hover:shadow-[…]`) はこの宣言を置き換えるので、同じ値を先頭に持つ。ここを変えたら Radio.tsx も変える
         '.ds-radio:checked': {
           boxShadow: 'inset 0 0 0 3px white',
         },

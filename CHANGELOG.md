@@ -7,6 +7,15 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **Radio: 選んだものにマウスを乗せると、中の点が消えていた** (#180): 点は `box-shadow` (preset の `.ds-radio:checked`、内側 3px の白) で描いていて、ホバーの `box-shadow` (塗りに重ねる黒 8%) がそれを置き換えていた。ホバーの `box-shadow` の先頭に同じ白の 3px を並べ、点を残す。iPhone では、押した後もホバーが残るので、選んだ直後に点が消えて見えていた
+  - **見た目の変化**: 選んだ Radio にホバーしたときだけ。べた塗りの丸 → 点のある丸 (白い輪は白のまま、中の点に黒 8% が重なる)。ホバーしていないときは 1px も変わらない。前後の写真は `docs/pr-photos/180-radio-hover/`
+- **Checkbox: エラーで indeterminate のとき、塗りが緑のままだった** (#180): エラーのときは、checked と同じ赤 (`surface.error`・枠は `border.error-strong`) にする。エラーでない indeterminate は変わらない
+  - **story**: Radio の Overview に、ホバーの見本 (選んだもの・選んでいないもの、error も) を、Checkbox の Overview に「Error + indeterminate」を足した (Chromatic の写真が変わる)
+  - **配信契約 (§10-6 (c))**: BREAKING ではない。`dist/styles.css` では、`.checked\:hover\:shadow-…` の Radio の分が新しい値のクラスになり (Checkbox の分は残る)、`.indeterminate\:bg-surface-error`・`.indeterminate\:border-border-error-strong` が増える。`.ds-radio:checked`・`.ds-checkbox:indeterminate` の規則は変えていないので、`scripts/component-css-rules.mjs` の一覧も変えていない
+  - **Semver (§10-1)**: PATCH (バグ修正)。使う側で直す所は無い
+
 ### Changed
 
 - **`AGENTS.md` の長い節の本文を `docs/agents/` に移した**: 毎回読まれる `AGENTS.md` を短くするため (1033 行・123KB → 500 行・56KB)。見出しと § の番号はすべて `AGENTS.md` に残し、本文を移した節は、見出しの下に「いつ読むか」と行き先を書いた。移した先は 4 つ: `docs/agents/tokens.md` (§3-1〜§3-9 の token を定義する側の規約。§3-2 のホバーとフォーカスの規則と §3-7 の lint の一覧は `AGENTS.md` に残る) / `components.md` (§5〜§7) / `verification.md` (§8-4・§9-4・§9-5) / `release.md` (§10-3〜§10-6)。移した本文は、相対リンクの向き (`./` → `../../`) と、§5-5-1 の `check:refs` の行のほかは変えていない。§ の番号は変えていないので、番号を指しているコメント・story・スクリプトは直していない

@@ -42,6 +42,7 @@
     "tokens/build/variables.css",
     "tokens/build/tokens.json",
     "AGENTS.md",
+    "docs/agents",
     "SUPPORT.md",
     "README.md",
     "CHANGELOG.md"

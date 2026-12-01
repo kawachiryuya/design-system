@@ -7,6 +7,13 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **`AGENTS.md` の長い節の本文を `docs/agents/` に移した**: 毎回読まれる `AGENTS.md` を短くするため (1033 行・123KB → 500 行・56KB)。見出しと § の番号はすべて `AGENTS.md` に残し、本文を移した節は、見出しの下に「いつ読むか」と行き先を書いた。移した先は 4 つ: `docs/agents/tokens.md` (§3-1〜§3-9 の token を定義する側の規約。§3-2 のホバーとフォーカスの規則と §3-7 の lint の一覧は `AGENTS.md` に残る) / `components.md` (§5〜§7) / `verification.md` (§8-4・§9-4・§9-5) / `release.md` (§10-3〜§10-6)。移した本文は、相対リンクの向き (`./` → `../../`) と、§5-5-1 の `check:refs` の行のほかは変えていない。§ の番号は変えていないので、番号を指しているコメント・story・スクリプトは直していない
+  - **配る物**: `docs/agents/` を `package.json` の `files` に足した (`AGENTS.md` から指す先が、使う側の `node_modules` でも開ける)。`exports` は変えていない
+  - **検査**: `check:refs` が `docs/agents/` の見出しも有効な § として読み、`AGENTS.md`・`docs/agents/` 自身の § 参照、`docs/agents/` の見出しの番号が `AGENTS.md` に残っていること、`AGENTS.md` が指す行き先の文書があることも見る
+  - **Semver (§10-1)**: PATCH (docs の変更。部品・token・配信 CSS は変えていない)。consumer 影響なし。`AGENTS.md` の中の節へ `#…` で張っているリンクは、見出しが残っているので切れない
+
 ## [8.0.1] - 2026-11-29
 
 **Toast が、狭い幅で AppShell の下のナビに重ならなくなった (#195)** 修正のリリース。知らせが出ている間もナビが押せる。使う側は何も書かなくてよく、8.0.0 からの移行で直す所は無い。

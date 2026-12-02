@@ -335,6 +335,8 @@ module.exports = {
         backgroundPosition: 'center',
         backgroundRepeat: 'no-repeat',
       };
+      // 選んだ Radio の点。ホバーの規則でも同じ値を使う (下)
+      const radioDot = 'inset 0 0 0 3px white';
       addComponents({
         '.ds-checkbox:checked': {
           backgroundImage: svg(
@@ -352,7 +354,13 @@ module.exports = {
         // Checkbox のチェックの絵 (data URL の SVG で CSS 変数を読めない、白) と揃えて固定の白にする。
         // token (onSurface.inverse) に揃えるのは、Checkbox を別の描き方にするときに 2 つまとめて (#178)
         '.ds-radio:checked': {
-          boxShadow: 'inset 0 0 0 3px white',
+          boxShadow: radioDot,
+        },
+        // 選んだ Radio のホバー: 塗りに黒 8% (ホバーの規則、AGENTS §3-2)。box-shadow は 1 つの宣言なので、
+        // 点 (先頭 = 上) と黒 8% を並べて持つ。utility (`checked:hover:shadow-[…]`) で書くと点を置き換えて消す (#180)。
+        // 押せないもの (disabled) には付けない。Radio.tsx の `hover:shadow-[…]` (選んでいないものの外側の輪) には詳細度で勝つ
+        '.ds-radio:checked:enabled:hover': {
+          boxShadow: `${radioDot}, inset 0 0 0 9999px var(--color-state-hover)`,
         },
         // ProgressBar の indeterminate が animate-[indeterminate_1.5s_ease-in-out_infinite] (arbitrary) で参照する。
         // Tailwind は animation の値は出すが @keyframes 本体は出さないので、ここで定義する

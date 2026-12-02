@@ -132,7 +132,8 @@ export const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
       'duration-normal',
       'focus-ring', // 外側 2px＋すき間 2px。エラーでも色は border.focus (AGENTS §3-2「フォーカスの規則」)
       error
-        ? 'border-border-error-strong checked:bg-surface-error checked:border-border-error-strong'
+        ? // indeterminate の塗りは preset の `.ds-checkbox:indeterminate` (surface.primary)。エラーのときは checked と同じ赤で上書きする
+          'border-border-error-strong checked:bg-surface-error checked:border-border-error-strong indeterminate:bg-surface-error indeterminate:border-border-error-strong'
         : 'border-border-strong checked:bg-surface-primary checked:border-border-focus',
       // ホバー: 小さい部品なので外側 4px の輪 (白地の規則 brand 8%、error は error 8%)。checked の塗りには黒 8% の inset (AGENTS §3-2)
       disabled

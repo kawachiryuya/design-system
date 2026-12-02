@@ -95,6 +95,9 @@ export const Overview: Story = {
           <Caption text="Error (errorMessage 必須、aria-invalid 自動付与)">
             <Checkbox label="プライバシーポリシーに同意" error errorMessage="同意が必要です" />
           </Caption>
+          <Caption text="Error + indeterminate (塗りも赤)">
+            <Checkbox label="全て選択" indeterminate error errorMessage="1 つ以上選んでください" />
+          </Caption>
           <Caption text="Required (label 右に * / aria-label=必須)">
             <Checkbox label="必須項目" required />
           </Caption>

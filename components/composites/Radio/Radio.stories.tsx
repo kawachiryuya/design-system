@@ -8,7 +8,7 @@ import { Caption } from '@sb-blocks/Caption';
  *
  * 2 節構成: Playground / Overview。
  * Subject は RadioGroup (Radio はその子)。RadioGroup の構成軸 (縦/inline/description/helpText/
- * error/disabled) + radio の focus-visible を Overview に集約。
+ * error/disabled) + radio の hover・focus-visible を Overview に集約。
  * controlled / 多数の選択肢 / 動的 error 伝播 / Layout フォーム等 usage は guideline の「使用例」へ移設。
  * size / variant prop は無し (20×20 md 1 サイズ統一、Checkbox と整合)。
  */
@@ -67,6 +67,7 @@ export const Overview: Story = {
   parameters: {
     pseudo: {
       focusVisible: ['#radio-focus input'],
+      hover: ['#radio-hover input'],
     },
     docs: {
       description: {
@@ -112,6 +113,18 @@ export const Overview: Story = {
           <Radio name="s-dis" value="daily" label="毎日" defaultChecked disabled />
           <Radio name="s-dis" value="weekly" label="毎週" disabled />
         </RadioGroup>
+      </Caption>
+      <Caption text="Hover (pseudo 強制)">
+        <div id="radio-hover" className="flex flex-col gap-4">
+          <RadioGroup legend="ホバー" inline>
+            <Radio name="s-hover" value="a" label="選択中" defaultChecked />
+            <Radio name="s-hover" value="b" label="未選択" />
+          </RadioGroup>
+          <RadioGroup legend="ホバー (error)" inline error errorMessage="選び直してください">
+            <Radio name="s-hover-err" value="a" label="選択中" defaultChecked />
+            <Radio name="s-hover-err" value="b" label="未選択" />
+          </RadioGroup>
+        </div>
       </Caption>
       <Caption text="Focus-visible (pseudo 強制)">
         <div id="radio-focus">

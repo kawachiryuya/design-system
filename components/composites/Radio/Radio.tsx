@@ -155,15 +155,16 @@ export const Radio = React.forwardRef<HTMLInputElement, RadioProps>(
       error
         ? 'border-border-error-strong checked:bg-surface-error checked:border-border-error-strong'
         : 'border-border-strong checked:bg-surface-primary checked:border-border-focus',
-      // ホバー: 小さい部品なので外側 4px の輪 (白地の規則 brand 8%、error は error 8%)。checked の塗りには黒 8% の inset (AGENTS §3-2)
+      // ホバー: 小さい部品なので外側 4px の輪 (白地の規則 brand 8%、error は error 8%、AGENTS §3-2)。
+      // 選んだもののホバー (塗りに黒 8%) はここに書かない: 点も box-shadow なので、utility で書くと点を置き換えて消す (#180)。
+      // 点と一緒に preset の `.ds-radio:checked:enabled:hover` が持つ (tokens/preset.cjs)。
+      // `enabled:` を付けるのは、`<fieldset disabled>` の中 (部品の disabled は渡っていない) でも押せないものにホバーを出さないため。
+      // 付けないと、選んだものの上で preset の規則 (`:enabled`) が外れ、この輪が点を置き換える
       disabled
         ? 'opacity-disabled cursor-not-allowed'
-        : [
-            error
-              ? 'hover:shadow-[0_0_0_4px_var(--color-state-hover-error)]'
-              : 'hover:shadow-[0_0_0_4px_var(--color-state-hover-primary)]',
-            'checked:hover:shadow-[inset_0_0_0_9999px_var(--color-state-hover)]',
-          ].join(' '),
+        : error
+          ? 'enabled:hover:shadow-[0_0_0_4px_var(--color-state-hover-error)]'
+          : 'enabled:hover:shadow-[0_0_0_4px_var(--color-state-hover-primary)]',
     ]
       .filter(Boolean)
       .join(' ');

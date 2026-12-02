@@ -11,6 +11,7 @@
 
 - **FormDialog・ConfirmDialog: 開いた直後・閉じた直後の押し間違いを受け付けていた** ([タスク](https://app.notion.com/p/42845cfa365881238903d6de2553d9a7)、元は #177): 狭い幅の FormDialog が続けて開く・閉じるとき (人数を変更 → 座席の再配置)、確定のダブルクリック・指の 2 回押しの 2 回目が、次の dialog の確定や、閉じた後の下の画面 (下のナビなど) に当たっていた。共通の土台 (`DialogBase`) に、下から出る面と同じ 300ms の守りを入れた。開いてから 300ms (`showModal()` から。出し直しも含む) は dialog の中の、閉じてから 300ms (閉じ方によらない。開いたまま外されたときも) は画面のどこでも、指・マウスの押下 (click の `detail` > 0) を受け付けない。この間に押し始めた押下は、300ms を越えて離しても受け付けない。キーボード (Esc・Tab・Enter・Space)・`el.click()`・読み上げの「実行」(`detail` 0 の click)・スクロールはいつでも受ける。閉じてすぐ別の dialog が開いたときは、2 つの守りが重なるだけで長くならない。幅では分けない
   - **しくみ**: 閉じた直後の守りは文書に capture の listener を付けて止め、守りの間と、その間に始まった押下が終わるまでで外す (`components/_internal/pressGuard.ts`)。300ms の値はこのファイルの 1 か所で、下から出る面 (`BottomSheet`) も同じ値を読む
+  - **止めないもの**: 止めるのは押した結果の実行 (click) だけ。押した所へのフォーカスの移動とスクロールは止めない (守りの間に入力欄を押すと、値は変わらないがフォーカスは移る。下から出る面の守りと同じ)
   - **部品が持てない分**: 同じ FormDialog を開いたまま中身だけ次の段に替えるときは、部品からは「開いた」が分からないので守らない。使う側の守りが要る (FormDialog の guideline のアクセシビリティに書いた)
   - **使う側への影響**: 開いた・閉じた直後 300ms の指・マウスの押下が効かなくなる。テストで dialog を開いてすぐ (閉じてすぐ) 指・マウスで押しているところは、300ms 待つ (story は `afterOpenGuard()`)。prop・見た目・`data-*`・CSS は変わらない
   - **story**: FormDialog に `PressGuard` (幅 1280)・`NarrowPressGuard` (幅 375)、ConfirmDialog に `PressGuard` を足した (どれも撮影しない)。FormDialog・ConfirmDialog・Menu・Toast の play は、開いた・閉じた直後に指・マウスで押す前に `afterOpenGuard()` で待つ形に直した

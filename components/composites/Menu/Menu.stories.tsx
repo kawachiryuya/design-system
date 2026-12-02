@@ -727,6 +727,8 @@ export const NarrowConfirm: StoryObj<{ scenario: Scenario }> = {
     const log = canvas.getByTestId('log');
 
     for (const how of ['button', 'escape'] as const) {
+      // 確認 (ConfirmDialog) が閉じた直後の 300ms は、画面のどこでもポインタを受け付けない (押下の守り)
+      await afterOpenGuard();
       await userEvent.click(trigger);
       const sheet = await screen.findByRole('dialog', { name: '予約を変更' });
       await expectBottomSheet(sheet);
@@ -737,8 +739,12 @@ export const NarrowConfirm: StoryObj<{ scenario: Scenario }> = {
       await waitFor(() => expect((sheet as HTMLDialogElement).open).toBe(false));
       const back = within(confirm).getByRole('button', { name: '戻る' });
       await waitFor(() => expect(back).toHaveFocus());
-      // 取り消す (戻るボタン / Esc) → 確認が閉じて、フォーカスは Menu の入口 (body ではない)
-      if (how === 'button') await userEvent.click(back);
+      // 取り消す (戻るボタン / Esc) → 確認が閉じて、フォーカスは Menu の入口 (body ではない)。
+      // 確認が開いた直後の 300ms はポインタを受け付けないので待つ
+      if (how === 'button') {
+        await afterOpenGuard();
+        await userEvent.click(back);
+      }
       else pressEscape(confirm);
       await waitFor(() => expect((confirm as HTMLDialogElement).open).toBe(false));
       await waitFor(() => expect(trigger).toHaveFocus());
@@ -768,6 +774,8 @@ export const NarrowReturnFocus: StoryObj<{ scenario: Scenario }> = {
     await expectRunWidth();
     await expectMotion();
     const canvas = within(canvasElement);
+    // 前の story の確認 (ConfirmDialog) が閉じた直後かもしれない (閉じた直後の 300ms はポインタを受け付けない)
+    await afterOpenGuard();
     await userEvent.click(canvas.getByRole('button', { name: '操作' }));
     const first = await screen.findByRole('dialog', { name: '操作' });
     await expectBottomSheet(first);

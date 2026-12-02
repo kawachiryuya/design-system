@@ -6,6 +6,7 @@ import { Icon } from '../primitives/Icon';
 import { lockScroll } from './scrollLock';
 import { HIDE_FOCUS_RING_ATTR, hideFocusRingUntilKeyOrBlur } from './useHideFocusRingUntilKey';
 import { lastInputWasPointer, trackInputModality } from './inputModality';
+import { CLICK_AFTER_UP_MS, POINTER_GUARD_MS, startPointerGuardAfterClose } from './pressGuard';
 
 /**
  * `ConfirmDialog` (確認)・`FormDialog` (作業) に共通の土台 (#157)。**外に出さない** (`components/index.ts` から export しない)。
@@ -33,6 +34,15 @@ import { lastInputWasPointer, trackInputModality } from './inputModality';
  *
  * 中に置いた別の `<dialog>` (Menu・Popover の狭い幅の面) の `cancel`・`close` は、React では親のこの dialog まで届く。
  * 自分宛て (`e.target` が自分) でないものは扱わない。
+ *
+ * **押下の守り** (下から出る面 `BottomSheet` と同じ決まり。時間は `pressGuard.ts` の `POINTER_GUARD_MS` = 300ms):
+ * - 開いた直後 (`showModal()` から。出し直しも含む) は、dialog の中の指・マウスの押下を受け付けない。
+ *   この間に押し始めた押下は、300ms を越えて離しても受け付けない (止めるのは、その押下から出る click まで)
+ * - 閉じた直後 (どうやって閉じたかでは分けない。開いたまま外されたときも) は、画面のどこでも指・マウスの押下を受け付けない
+ *   (閉じた後の同じ位置にあるのは使う側の画面なので、文書の capture で止める。`startPointerGuardAfterClose`)
+ * - 閉じてすぐ別の dialog が開いたときは、2 つの守りが重なるだけで、合わせて長くはしない
+ * - キーボード (Esc・Tab・Enter・Space)・`el.click()`・読み上げの「実行」(`detail` が 0 の click)・スクロールは、いつでも受ける
+ * - 同じ dialog を開いたまま中身だけ次の段に替えたときは、部品からは分からないので守らない (使う側が守る)
  */
 export interface DialogBaseProps
   extends Omit<React.DialogHTMLAttributes<HTMLDialogElement>, 'open' | 'onClose' | 'onCancel' | 'title'> {
@@ -72,7 +82,23 @@ function closeInnerDialogs(dialog: HTMLDialogElement) {
 }
 
 export const DialogBase = React.forwardRef<HTMLDialogElement, DialogBaseProps>(
-  ({ open, onClose, getInitialFocus, returnFocusRef, children, onKeyDownCapture, onBlur, ...rest }, ref) => {
+  (
+    {
+      open,
+      onClose,
+      getInitialFocus,
+      returnFocusRef,
+      children,
+      onKeyDownCapture,
+      onBlur,
+      onPointerDownCapture,
+      onPointerUpCapture,
+      onPointerCancelCapture,
+      onClickCapture,
+      ...rest
+    },
+    ref,
+  ) => {
     const dialogRef = React.useRef<HTMLDialogElement | null>(null);
     // 最新の props を effect / handler から読む
     const latest = React.useRef({ open, onClose, getInitialFocus, returnFocusRef });
@@ -99,6 +125,23 @@ export const DialogBase = React.forwardRef<HTMLDialogElement, DialogBaseProps>(
      */
     const refocusOnReopenRef = React.useRef<HTMLElement | null>(null);
 
+    /** 開いた (出し直した) 時刻 (performance.now)。この後 POINTER_GUARD_MS は、中の指・マウスの押下を受け付けない */
+    const openedAtRef = React.useRef(-Infinity);
+    /** いまの押下が、受け付けない間に押し始めたものか (押下が終わる = pointerup / pointercancel で消える) */
+    const pressGuardedRef = React.useRef(false);
+    /**
+     * 受け付けない間に押し始めた押下が pointerup で終わった: その押下から出る click (detail > 0) を 1 回だけ止める。
+     * click が来なかったとき (離れた所で離した) に残らないよう、次の押し始めと、少し後 (CLICK_AFTER_UP_MS) に消す
+     */
+    const swallowClickRef = React.useRef(false);
+    const swallowTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+    const inOpenGuard = () => performance.now() - openedAtRef.current < POINTER_GUARD_MS;
+    const clearSwallow = () => {
+      swallowClickRef.current = false;
+      if (swallowTimerRef.current) clearTimeout(swallowTimerRef.current);
+      swallowTimerRef.current = null;
+    };
+
     /**
      * 開閉を `open` に合わせる。描くたびに走らせ、違うときだけ動かす (開閉の状態は持たない)。
      * `allowDefer`: 閉じるとき、フォーカスが別の開いている dialog (この dialog から開いた破棄の確認など、上に重なったもの) の中にあれば、
@@ -114,6 +157,8 @@ export const DialogBase = React.forwardRef<HTMLDialogElement, DialogBaseProps>(
         if (lastInputWasPointer()) dialog.setAttribute(HIDE_FOCUS_RING_ATTR, '');
         else dialog.removeAttribute(HIDE_FOCUS_RING_ATTR);
         dialog.showModal();
+        // 開いた直後の守りを始める (出し直しも「開いた」に数える)
+        openedAtRef.current = performance.now();
         const back = refocusOnReopenRef.current;
         refocusOnReopenRef.current = null;
         const target = back?.isConnected && dialog.contains(back) ? back : latest.current.getInitialFocus(dialog);
@@ -127,6 +172,7 @@ export const DialogBase = React.forwardRef<HTMLDialogElement, DialogBaseProps>(
           return;
         }
         dialog.close();
+        startPointerGuardAfterClose();
         dialog.removeAttribute(HIDE_FOCUS_RING_ATTR);
         if (focusInside) settleFocusAfterClose(latest.current.returnFocusRef);
       }
@@ -144,12 +190,15 @@ export const DialogBase = React.forwardRef<HTMLDialogElement, DialogBaseProps>(
     // (外れた後では、フォーカスは body に落ちていて、ブラウザは戻さない)。layout effect の後始末は、要素が外れる前に走る
     useLayoutEffectOnClient(
       () => () => {
+        clearSwallow();
         const dialog = dialogRef.current;
         if (!dialog?.open) return;
         closeInnerDialogs(dialog);
         const active = document.activeElement;
         const focusInside = !active || active === document.body || dialog.contains(active);
         dialog.close();
+        // 開いたまま外された: これも「閉じた」。閉じた直後の守りは文書の側で持ち、時間が過ぎて押下が終われば自分で外れる
+        startPointerGuardAfterClose();
         if (focusInside) settleFocusAfterClose(latest.current.returnFocusRef);
       },
       [],
@@ -174,11 +223,47 @@ export const DialogBase = React.forwardRef<HTMLDialogElement, DialogBaseProps>(
       if (e.target !== e.currentTarget) return;
       // 届いた時点で開いている: 閉じてすぐ開き直した後に届いた古い知らせ。`open` が false: 自分で閉じた分
       if (e.currentTarget.open || !latest.current.open) return;
+      startPointerGuardAfterClose();
       e.currentTarget.removeAttribute(HIDE_FOCUS_RING_ATTR);
       settleFocusAfterClose(latest.current.returnFocusRef);
       latest.current.onClose();
       // 親が閉じなかった (`open` が true のまま) ときは、この描き直しで出し直す
       rerender();
+    };
+
+    // 開いた直後の守り: 押し始めを capture で見て、受け付けない間に始まった押下を覚える (離すまで)
+    const handlePointerDownCapture = (e: React.PointerEvent<HTMLDialogElement>) => {
+      onPointerDownCapture?.(e);
+      clearSwallow();
+      pressGuardedRef.current = inOpenGuard();
+    };
+    // 押下が終わったら印は必ず消す。pointerup で終わったときだけ、その押下から出る click を止める印に移す
+    const handlePointerUpCapture = (e: React.PointerEvent<HTMLDialogElement>) => {
+      onPointerUpCapture?.(e);
+      const guarded = pressGuardedRef.current;
+      pressGuardedRef.current = false;
+      if (!guarded) return;
+      clearSwallow();
+      swallowClickRef.current = true;
+      swallowTimerRef.current = setTimeout(clearSwallow, CLICK_AFTER_UP_MS);
+    };
+    const handlePointerCancelCapture = (e: React.PointerEvent<HTMLDialogElement>) => {
+      onPointerCancelCapture?.(e);
+      pressGuardedRef.current = false;
+    };
+    // 止めるのはポインタの click (detail > 0) だけ: 受け付けない間に押し始めた押下から出た click と、受け付けない間の click。
+    // キーボード (Enter・Space、入力欄の Enter での確定)・el.click()・読み上げの「実行」(detail が 0) は止めない
+    const handleClickCapture = (e: React.MouseEvent<HTMLDialogElement>) => {
+      const fromPointer = e.detail > 0;
+      const guarded = fromPointer && (swallowClickRef.current || pressGuardedRef.current || inOpenGuard());
+      if (fromPointer) clearSwallow();
+      if (guarded) {
+        // 既定の動き (確定ボタンの送信) も止める
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      onClickCapture?.(e);
     };
 
     return (
@@ -190,6 +275,10 @@ export const DialogBase = React.forwardRef<HTMLDialogElement, DialogBaseProps>(
         tabIndex={-1}
         onCancel={handleCancel}
         onClose={handleNativeClose}
+        onPointerDownCapture={handlePointerDownCapture}
+        onPointerUpCapture={handlePointerUpCapture}
+        onPointerCancelCapture={handlePointerCancelCapture}
+        onClickCapture={handleClickCapture}
         onBlur={(e) => {
           onBlur?.(e);
           // 中のフォーカスが行き先無しに外れた (押した確定ボタンが読み込み中で押せなくなった・欄が無効になった。

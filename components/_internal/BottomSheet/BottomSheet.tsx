@@ -7,6 +7,7 @@ import { tv } from '../tv';
 import { useFocusStop } from '../useFocusStop';
 import { lockScroll } from '../scrollLock';
 import { useHideFocusRingUntilKey } from '../useHideFocusRingUntilKey';
+import { POINTER_GUARD_MS, CLICK_AFTER_UP_MS } from '../pressGuard';
 
 /**
  * BottomSheet Props
@@ -95,10 +96,8 @@ const DISMISS_VELOCITY = 0.5;
 const VELOCITY_WINDOW = 100;
 /** 引いて閉じる: 速さで閉じるのは、引いた距離がこれ (px) を超えたときだけ。これ以下は指のぶれとして扱う */
 const VELOCITY_MIN_DISTANCE = 10;
-/** 開いてからこの時間 (ms) は、ポインタの操作を受け付けない (入口の二度押しが面に当たらないように) */
-const OPEN_POINTER_GUARD_MS = 300;
-/** pointerup の後、その押下から出る click を待つ時間 (ms)。click はふつう pointerup と同じ瞬間に来る */
-const CLICK_AFTER_UP_MS = 500;
+// 開いてから POINTER_GUARD_MS (ms) は、ポインタの操作を受け付けない (入口の二度押しが面に当たらないように)。
+// 値と、pointerup の後に click を待つ CLICK_AFTER_UP_MS は `pressGuard.ts` の 1 か所 (ConfirmDialog・FormDialog の土台と同じ値)
 /** 引いた距離の CSS 変数 (配信契約) */
 const DRAG_VAR = '--ds-bottom-sheet-drag';
 
@@ -204,7 +203,7 @@ export const BottomSheet = React.forwardRef<HTMLDialogElement, BottomSheetProps>
     const openerRef = React.useRef<HTMLElement | null>(null);
     const dragRef = React.useRef<DragState | null>(null);
     const pressOnBackdropRef = React.useRef(false);
-    /** 開いた (開き直した) 時刻 (performance.now)。この後 OPEN_POINTER_GUARD_MS はポインタを受け付けない */
+    /** 開いた (開き直した) 時刻 (performance.now)。この後 POINTER_GUARD_MS はポインタを受け付けない */
     const openedAtRef = React.useRef(0);
     /** いまの押下が、受け付けない間に押し始めたものか (押下が終わる = pointerup / pointercancel で消える) */
     const pressGuardedRef = React.useRef(false);
@@ -214,7 +213,7 @@ export const BottomSheet = React.forwardRef<HTMLDialogElement, BottomSheetProps>
      */
     const swallowClickRef = React.useRef(false);
     const swallowTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-    const inPointerGuard = () => performance.now() - openedAtRef.current < OPEN_POINTER_GUARD_MS;
+    const inPointerGuard = () => performance.now() - openedAtRef.current < POINTER_GUARD_MS;
 
     const bodyFocusStop = useFocusStop(bodyRef, 'scrollable-without-tabbable');
     const ring = useHideFocusRingUntilKey(open && hideFocusRing);

@@ -3,18 +3,20 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within, screen, waitFor } from 'storybook/test';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Button } from '../../primitives/Button';
-import { NARROW_RUN, expectRunWidth } from '../../../.storybook/narrow-play';
+import { NARROW_RUN, expectRunWidth, afterOpenGuard, pressAt, pointIn } from '../../../.storybook/narrow-play';
 
 /**
  * ConfirmDialog stories — VR 集約モデル (§5-3) + overlay 特例 (§7-10)
  *
- * 構成: Playground / Overview / OverviewDestructive / Scenarios・NarrowButtons (撮影しない)。
+ * 構成: Playground / Overview / OverviewDestructive / Scenarios・PressGuard・NarrowButtons (撮影しない)。
  * どの幅でも中央のカードだが、狭い幅でのボタンの並び (右寄せ・折り返し) を守るため、撮影する story は
  * `chromatic.viewports = [375, 1280]` で両方の幅を撮る (フォーカスの輪の検査も同じ宣言を読んで両方の幅で走る、§8-4)。
  * `<dialog>` は同時に 1 つずつ撮るので、確定ボタンが primary のもの (Overview。最初のフォーカスは確定) と
  * destructive のもの (OverviewDestructive。最初のフォーカスは取り消し) を別の story に分けて `open` で凍結する。
  * 開閉の動きは無い (即時)。play はテストの既定の幅 (1280) で走る。狭い幅でボタンが収まることは、幅 375 で走る story
  * (NarrowButtons。`globals: NARROW_RUN` で走る幅を宣言する、AGENTS §8-4) の play が確かめる。
+ * 開いた直後・閉じた直後の 300ms はポインタを受け付けない (押下の守り。FormDialog と同じ土台) ので、play で指・マウスの押下を送るときは
+ * 開いた・閉じた後に `afterOpenGuard()` で待つ。守りの細部は FormDialog の PressGuard・NarrowPressGuard が確かめる。
  */
 type PlaygroundArgs = {
   title: string;
@@ -92,6 +94,8 @@ export const Playground: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     const trigger = canvas.getByRole('button', { name: '確認を開く' });
+    // 前の story の dialog が閉じた・外された直後かもしれない (閉じた直後の 300ms はポインタを受け付けない)
+    await afterOpenGuard();
 
     // ポインタで開く: 名前は見出し、説明は children。最初のフォーカスは確定。キーを押すまで輪を出さない
     await userEvent.click(trigger);
@@ -107,7 +111,8 @@ export const Playground: Story = {
     await userEvent.keyboard('{Shift}');
     await expect(dialog).not.toHaveAttribute('data-ds-hide-focus-ring');
 
-    // 取り消しボタン (ポインタ): onClose。入口へ戻したフォーカスに輪を出さない
+    // 取り消しボタン (ポインタ): onClose。入口へ戻したフォーカスに輪を出さない。開いた直後の 300ms はポインタを受け付けないので待つ
+    await afterOpenGuard();
     await userEvent.click(within(dialog).getByRole('button', { name: 'キャンセル' }));
     await waitFor(() => expect(dialog).not.toBeVisible());
     await expect(args.onClose).toHaveBeenCalledTimes(1);
@@ -280,6 +285,50 @@ export const Scenarios: StoryObj<{ scenario: Scenario }> = {
   render: ({ scenario }) => <ScenarioDemo scenario={scenario} />,
 };
 
+export const PressGuard: StoryObj<{ scenario: Scenario }> = {
+  args: { scenario: 'basic' },
+  parameters: {
+    chromatic: { disableSnapshot: true },
+    docs: {
+      description: {
+        story:
+          '押下の守り (FormDialog と同じ土台)。開いた直後の 300ms は、確定を指・マウスで押しても `onConfirm` が呼ばれない。300ms の後は呼ばれる。キーボードの Enter はいつでも通る。細部 (閉じた直後・続けて開く並び・幅 375) は FormDialog の PressGuard・NarrowPressGuard。',
+      },
+    },
+  },
+  render: ({ scenario }) => <ScenarioDemo scenario={scenario} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const log = canvas.getByTestId('log');
+    const opener = canvas.getByRole('button', { name: '確認を開く' });
+    // 前の story の開いていた dialog が外された直後かもしれない (外されたのも「閉じた」なので、閉じた直後の守りが走る)
+    await afterOpenGuard();
+    const o = pointIn(opener);
+    pressAt(o.x, o.y);
+    const dialog = (await screen.findByRole('alertdialog', { name: '変更を保存しますか？' })) as HTMLDialogElement;
+    await waitFor(() => expect(dialog.open).toBe(true));
+    const confirm = within(dialog).getByRole('button', { name: '保存' });
+    const at = pointIn(confirm);
+    // 開いた直後: 指・マウスで確定を押しても呼ばれない
+    await expect(confirm.contains(pressAt(at.x, at.y))).toBe(true);
+    await new Promise((r) => setTimeout(r, 50));
+    await expect(dialog.open).toBe(true);
+    await expect(log).not.toHaveTextContent('onConfirm');
+    // 300ms の後は呼ばれる
+    await afterOpenGuard();
+    pressAt(at.x, at.y);
+    await waitFor(() => expect(dialog.open).toBe(false));
+    await expect(log).toHaveTextContent('onConfirm');
+    // キーボードで開いて、すぐ Enter: 守りの間でも通る
+    opener.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(confirm).toHaveFocus());
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(dialog.open).toBe(false));
+    await expect(log).toHaveTextContent('onConfirm / onConfirm');
+  },
+};
+
 // ── 5. 狭い幅 (幅 375 で走る。視覚回帰対象外) ────────────
 // 走る幅は `globals: NARROW_RUN` で宣言する (test-runner が描く前にその幅にする。Storybook で開いても 375 に固定して見える、AGENTS §8-4)
 
@@ -319,6 +368,8 @@ export const NarrowButtons: Story = {
     await expectRunWidth();
     const canvas = within(canvasElement);
     const opener = canvas.getByRole('button', { name: '予約を取り消す' });
+    // 前の story の dialog が閉じた・外された直後かもしれない (閉じた直後の 300ms はポインタを受け付けない)
+    await afterOpenGuard();
     await userEvent.click(opener);
     const dialog = (await screen.findByRole('alertdialog', { name: '予約を取り消しますか？' })) as HTMLDialogElement;
     await waitFor(() => expect(dialog.open).toBe(true));
@@ -338,7 +389,8 @@ export const NarrowButtons: Story = {
       await expect(b.scrollWidth).toBeLessThanOrEqual(b.clientWidth);
     }
 
-    // 取り消し (戻る) → 閉じて、フォーカスは開いたボタン
+    // 取り消し (戻る) → 閉じて、フォーカスは開いたボタン。開いた直後の 300ms はポインタを受け付けないので待つ
+    await afterOpenGuard();
     await userEvent.click(within(dialog).getByRole('button', { name: '戻る' }));
     await waitFor(() => expect(dialog.open).toBe(false));
     await waitFor(() => expect(opener).toHaveFocus());

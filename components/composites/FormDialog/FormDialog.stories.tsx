@@ -10,16 +10,27 @@ import { Menu } from '../Menu';
 import { Popover } from '../Popover';
 import { ActionBar } from '../ActionBar';
 import { ConfirmDialog } from '../ConfirmDialog';
-import { NARROW_RUN, expectRunWidth } from '../../../.storybook/narrow-play';
+import {
+  NARROW_RUN,
+  expectRunWidth,
+  afterOpenGuard,
+  pressAt,
+  pointerDownAt,
+  releaseAt,
+  pointIn,
+  pressEscape,
+} from '../../../.storybook/narrow-play';
 
 /**
  * FormDialog stories — VR 集約モデル (§5-3) + overlay 特例 (§7-10)
  *
- * 構成: Playground / Overview / EdgeCases / Scenarios・NarrowFullScreen (撮影しない)。
+ * 構成: Playground / Overview / EdgeCases / Scenarios・PressGuard・NarrowFullScreen・NarrowPressGuard (撮影しない)。
  * 出方が幅で変わる (640px 未満は画面いっぱい、以上は中央の大きいカード) ので、撮影する story は
  * `chromatic.viewports = [375, 1280]` で両方の幅を撮る (フォーカスの輪の検査も同じ宣言を読んで両方の幅で走る、§8-4)。
  * 開閉の動きは無い (即時)。play はテストの既定の幅 (1280) で走る。狭い幅 (画面いっぱい) の操作は、幅 375 で走る story
  * (NarrowFullScreen。`globals: NARROW_RUN` で走る幅を宣言する、AGENTS §8-4) の play が確かめる。
+ * 開いた直後・閉じた直後の 300ms はポインタを受け付けない (押下の守り) ので、play で指・マウスの押下を送るときは
+ * 開いた・閉じた後に `afterOpenGuard()` で待つ。守りそのものは PressGuard (1280) と NarrowPressGuard (375) が確かめる。
  */
 type PlaygroundArgs = {
   title: string;
@@ -108,6 +119,8 @@ export const Playground: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     const trigger = canvas.getByRole('button', { name: '絞り込む' });
+    // 前の story の dialog が閉じた・外された直後かもしれない (閉じた直後の 300ms はポインタを受け付けない)
+    await afterOpenGuard();
 
     // ポインタで開く: 名前は見出し。最初のフォーカスは最初の入力欄。キーを押すまで輪を出さない
     await userEvent.click(trigger);
@@ -130,6 +143,8 @@ export const Playground: Story = {
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(keyword).toHaveFocus());
     await expect(dialog).not.toHaveAttribute('data-ds-hide-focus-ring');
+    // 開いた直後の 300ms はポインタを受け付けない (押下の守り)
+    await afterOpenGuard();
     await userEvent.click(within(dialog).getByRole('button', { name: '閉じる' }));
     await waitFor(() => expect(dialog).not.toBeVisible());
     await expect(args.onClose).toHaveBeenCalledTimes(1);
@@ -350,6 +365,178 @@ export const Scenarios: StoryObj<{ scenario: Scenario }> = {
   render: ({ scenario }) => <ScenarioDemo scenario={scenario} />,
 };
 
+// ── 押下の守り (視覚回帰対象外) ────────────
+// 人数を変更 (FormDialog) → 確定すると閉じて、すぐ座席の再配置 (別の FormDialog) が開く → 確定すると閉じる、の並び。
+// 確定のボタンは 2 つとも同じ位置に来る (狭い幅は画面いっぱいの下端、広い幅は同じ大きさのカード)。
+// 閉じた後のその位置には「下の画面のボタン」を置く (play が位置を合わせる)
+
+function PressGuardDemo() {
+  const [step, setStep] = React.useState<'closed' | 'party' | 'reseat'>('closed');
+  const [log, setLog] = React.useState<string[]>([]);
+  const add = (m: string) => setLog((l) => [...l, m]);
+  const close = () => {
+    add('onClose');
+    setStep('closed');
+  };
+  return (
+    <div className="flex flex-col items-start gap-4">
+      <Button onClick={() => setStep('party')}>人数を変更</Button>
+      <p className="type-caption text-onSurface-subtle" data-testid="log">
+        {log.join(' / ') || '（まだ何も起きていない）'}
+      </p>
+      {/* 閉じた後に、確定のボタンと同じ位置に来る下の画面のボタン (play が fixed の位置を合わせる) */}
+      <div data-testid="under" className="fixed left-0 bottom-0">
+        <Button variant="secondary" onClick={(e) => add(`下の画面 (detail ${e.detail})`)}>
+          下の画面のボタン
+        </Button>
+      </div>
+      <FormDialog
+        open={step === 'party'}
+        onClose={close}
+        onSubmit={() => {
+          add('人数の確定');
+          setStep('reseat');
+        }}
+        title="人数を変更"
+        submitLabel="変更する"
+      >
+        <Input name="adults" label="大人" defaultValue="2" fullWidth />
+      </FormDialog>
+      <FormDialog
+        open={step === 'reseat'}
+        onClose={close}
+        onSubmit={() => {
+          add('座席の確定');
+          setStep('closed');
+        }}
+        title="座席の再配置"
+        submitLabel="保存して完了"
+      >
+        <Input name="seat" label="座席" defaultValue="3A" fullWidth />
+      </FormDialog>
+    </div>
+  );
+}
+
+/**
+ * 押下の守りを確かめる play (どちらの幅でも同じ期待。幅は story の宣言で決まる)。
+ * 確定のボタンの右端から 16px 内側の 1 点を「同じ位置」として、指・マウスの押下を送る
+ */
+async function playPressGuard(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  const log = canvas.getByTestId('log');
+  const opener = canvas.getByRole('button', { name: '人数を変更' });
+  const under = canvas.getByTestId('under');
+  // 閉じた dialog は読み上げの名前を持たない (中が見えない) ので、見出しの文で探す
+  const byTitle = (t: string) =>
+    [...document.querySelectorAll('dialog')].find((d) => d.querySelector('h2')?.textContent === t) as HTMLDialogElement;
+  const party = () => byTitle('人数を変更');
+  const reseat = () => byTitle('座席の再配置');
+  const submitOf = (d: HTMLElement) => d.querySelector('button[type="submit"]') as HTMLElement;
+  const settle = () => new Promise((r) => setTimeout(r, 50));
+  // 前の story の開いていた dialog が外された直後かもしれない (外されたのも「閉じた」なので、閉じた直後の守りが走る)
+  await afterOpenGuard();
+
+  // 1. 開いた直後 (300ms の中) に確定を押しても、確定は呼ばれない。300ms の後は呼ばれる
+  const o = pointIn(opener);
+  pressAt(o.x, o.y);
+  await waitFor(() => expect(party().open).toBe(true));
+  const at = pointIn(submitOf(party()), 16);
+  // 閉じた後のこの位置に、下の画面のボタンを置く
+  const ub = under.getBoundingClientRect();
+  under.style.left = `${at.x - ub.width / 2}px`;
+  under.style.top = `${at.y - ub.height / 2}px`;
+  under.style.bottom = 'auto';
+  await expect(submitOf(party()).contains(pressAt(at.x, at.y))).toBe(true);
+  await settle();
+  await expect(party().open).toBe(true);
+  await expect(log).not.toHaveTextContent('人数の確定');
+  // 300ms の中で押し始め、300ms の後に離した押下も受け付けない
+  const late = pointerDownAt(at.x, at.y);
+  await afterOpenGuard();
+  releaseAt(late, at.x, at.y);
+  await settle();
+  await expect(party().open).toBe(true);
+  await expect(log).not.toHaveTextContent('人数の確定');
+  // 300ms の後に押し始めた押下は受け付ける
+  pressAt(at.x, at.y);
+  await waitFor(() => expect(reseat().open).toBe(true));
+  await expect(log).toHaveTextContent('人数の確定');
+  await expect(party().open).toBe(false);
+
+  // 2. 閉じてすぐ次の FormDialog が開いた: 同じ位置の 2 回目は、次の確定に当たっても呼ばれない
+  await expect(submitOf(reseat()).contains(pressAt(at.x, at.y))).toBe(true);
+  await settle();
+  await expect(reseat().open).toBe(true);
+  await expect(log).not.toHaveTextContent('座席の確定');
+  await afterOpenGuard();
+
+  // 3. 閉じた直後 (300ms の中) に、下の画面の同じ位置にあるボタンを押しても呼ばれない。300ms の後は呼ばれる
+  pressAt(at.x, at.y);
+  await waitFor(() => expect(reseat().open).toBe(false));
+  await expect(log).toHaveTextContent('座席の確定');
+  const underButton = within(under).getByRole('button', { name: '下の画面のボタン' });
+  await expect(underButton.contains(pressAt(at.x, at.y))).toBe(true);
+  await settle();
+  await expect(log).not.toHaveTextContent('下の画面');
+  // 300ms の中で押し始め、300ms の後に離した押下も受け付けない
+  const lateUnder = pointerDownAt(at.x, at.y);
+  await afterOpenGuard();
+  releaseAt(lateUnder, at.x, at.y);
+  await settle();
+  await expect(log).not.toHaveTextContent('下の画面');
+  pressAt(at.x, at.y);
+  await waitFor(() => expect(log).toHaveTextContent('下の画面 (detail 1)'));
+
+  // 4. 守りの間でも、キーボードの Enter・Esc と、detail が 0 の click は通る
+  opener.focus();
+  await userEvent.keyboard('{Enter}');
+  await waitFor(() => expect(party().open).toBe(true));
+  // 開いた直後: 確定のボタンで Enter (click の detail 0) → 確定。次の dialog が開く
+  submitOf(party()).focus();
+  await userEvent.keyboard('{Enter}');
+  await waitFor(() => expect(reseat().open).toBe(true));
+  // 開いた直後: Esc → 取り消し (onClose)
+  pressEscape(reseat());
+  await waitFor(() => expect(reseat().open).toBe(false));
+  await expect(log).toHaveTextContent('人数の確定 / onClose');
+  // 閉じた直後: 下の画面のボタンの detail が 0 の click (el.click()・読み上げの「実行」) は通る
+  underButton.click();
+  await waitFor(() => expect(log).toHaveTextContent('下の画面 (detail 0)'));
+  // 開いた直後: 確定のボタンの detail が 0 の click も通る
+  await afterOpenGuard();
+  opener.focus();
+  await userEvent.keyboard('{Enter}');
+  await waitFor(() => expect(party().open).toBe(true));
+  submitOf(party()).click();
+  await waitFor(() => expect(reseat().open).toBe(true));
+  // 開いた直後: 入力欄で Enter (フォームの送信) → 確定
+  within(reseat()).getByLabelText('座席').focus();
+  await userEvent.keyboard('{Enter}');
+  await waitFor(() => expect(reseat().open).toBe(false));
+  // 通ったもの・止めたものの全体 (止めた押下は 1 つも残っていない)
+  await expect(log).toHaveTextContent(
+    '人数の確定 / 座席の確定 / 下の画面 (detail 1) / 人数の確定 / onClose / 下の画面 (detail 0) / 人数の確定 / 座席の確定',
+  );
+}
+
+export const PressGuard: StoryObj = {
+  parameters: {
+    chromatic: { disableSnapshot: true },
+    docs: {
+      description: {
+        story:
+          '押下の守り (広い幅 1280)。開いた直後・閉じた直後の 300ms は、指・マウスの押下を受け付けない。人数を変更 → 確定で閉じてすぐ座席の再配置が開く並びで、確定の同じ位置を 2 回続けて押しても 2 つ目の確定が呼ばれない・閉じた直後に下の画面の同じ位置のボタンを押しても呼ばれない・300ms の後は呼ばれる・キーボードの Enter と Esc、detail が 0 の click はいつでも通る、を確かめる。狭い幅は NarrowPressGuard。',
+      },
+    },
+  },
+  render: () => <PressGuardDemo />,
+  play: async ({ canvasElement }) => {
+    await expectRunWidth(1280);
+    await playPressGuard(canvasElement);
+  },
+};
+
 // ── 5. 狭い幅 (幅 375 で走る。視覚回帰対象外) ────────────
 // 走る幅は `globals: NARROW_RUN` で宣言する (test-runner が描く前にその幅にする。Storybook で開いても 375 に固定して見える、AGENTS §8-4)
 
@@ -370,6 +557,8 @@ export const NarrowFullScreen: StoryObj<{ scenario: Scenario }> = {
     await expectRunWidth();
     const canvas = within(canvasElement);
     const opener = canvas.getByRole('button', { name: '絞り込む' });
+    // 前の story の dialog が閉じた・外された直後かもしれない (閉じた直後の 300ms はポインタを受け付けない)
+    await afterOpenGuard();
     await userEvent.click(opener);
     const dialog = (await screen.findByRole('dialog', { name: '絞り込み' })) as HTMLDialogElement;
     await waitFor(() => expect(dialog.open).toBe(true));
@@ -399,10 +588,29 @@ export const NarrowFullScreen: StoryObj<{ scenario: Scenario }> = {
     await expect(footer.getBoundingClientRect().top).toBe(footerTop);
     await expect(dialog.scrollTop).toBe(0);
 
-    // 取り消し → 閉じて (onClose)、フォーカスは開いたボタン
+    // 取り消し → 閉じて (onClose)、フォーカスは開いたボタン。開いた直後の 300ms はポインタを受け付けないので待つ
+    await afterOpenGuard();
     await userEvent.click(within(dialog).getByRole('button', { name: 'キャンセル' }));
     await waitFor(() => expect(dialog.open).toBe(false));
     await expect(canvas.getByTestId('log')).toHaveTextContent('onClose');
     await waitFor(() => expect(opener).toHaveFocus());
+  },
+};
+
+export const NarrowPressGuard: StoryObj = {
+  globals: NARROW_RUN,
+  parameters: {
+    chromatic: { disableSnapshot: true },
+    docs: {
+      description: {
+        story:
+          '押下の守り (幅 375 で走る。Storybook でも 375 に固定して見える)。画面いっぱいの FormDialog は確定のボタンがいつも画面の下端の同じ位置に来る。確かめることは PressGuard と同じ (開いた直後・閉じてすぐ次が開いた・閉じた直後の下の画面・キーボードと detail 0 の click)。',
+      },
+    },
+  },
+  render: () => <PressGuardDemo />,
+  play: async ({ canvasElement }) => {
+    await expectRunWidth();
+    await playPressGuard(canvasElement);
   },
 };

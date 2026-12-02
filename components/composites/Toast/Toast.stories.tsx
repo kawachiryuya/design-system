@@ -12,7 +12,7 @@ import { ConfirmDialog } from '../ConfirmDialog';
 import { FormDialog } from '../FormDialog';
 import { Menu } from '../Menu';
 import { Popover } from '../Popover';
-import { NARROW_RUN, expectRunWidth } from '../../../.storybook/narrow-play';
+import { NARROW_RUN, expectRunWidth, afterOpenGuard } from '../../../.storybook/narrow-play';
 
 /**
  * Toast stories — VR 集約モデル (§5-3) + overlay 特例 (§7-10)
@@ -1162,8 +1162,12 @@ export const OverDialog: StoryObj = {
     </ToastProvider>
   ),
   play: async () => {
+    // 前の story の dialog が閉じた・外された直後かもしれない (閉じた直後の 300ms はポインタを受け付けない)
+    await afterOpenGuard();
     // FormDialog の中から出す。操作を押すと onClick を呼んで閉じる
     await userEvent.click(screen.getByRole('button', { name: '作業を開く' }));
+    // 開いた直後の 300ms は、dialog の中 (移ってきた Toast も) のポインタを受け付けない (押下の守り)
+    await afterOpenGuard();
     await userEvent.click(visibleButton('Toast (できなかった・作業)'));
     const text = '送信できませんでした (作業)';
     await waitFor(() => toastBody(text));
@@ -1187,6 +1191,8 @@ export const OverDialog: StoryObj = {
       expect(Array.from(document.querySelectorAll('dialog[open] h2'), (h) => h.textContent)).toContain('入力を破棄しますか？'),
     );
     await expectUsable(text, '入力を破棄しますか？');
+    // 開いた直後の 300ms は、dialog の中 (移ってきた Toast も) のポインタを受け付けない (押下の守り)
+    await afterOpenGuard();
     // 破棄する (2 つとも閉じる) → ページへ戻る。同じ要素のまま (作り直されていない)
     await userEvent.click(screen.getByRole('button', { name: '破棄する' }));
     await waitFor(() => expect(document.querySelector('dialog[open]')).toBeNull());
@@ -1195,6 +1201,8 @@ export const OverDialog: StoryObj = {
     await expect(document.activeElement).toBe(screen.getByRole('button', { name: '作業を開く' }));
 
     // 順番が逆: ページで出してから ConfirmDialog を開く (できなかったは残し、できたを上に)
+    // 閉じた直後の 300ms は、画面のどこでもポインタを受け付けない (押下の守り)
+    await afterOpenGuard();
     await userEvent.click(screen.getByRole('button', { name: 'Toast (できた・ページ)' }));
     const page = 'アーカイブしました (ページ)';
     await waitFor(() => toastBody(page));
@@ -1211,6 +1219,8 @@ export const OverDialog: StoryObj = {
     await expect(document.activeElement).toBe(before);
     await expect(screen.getByTestId('log')).toHaveTextContent('元に戻す (ページ)');
     await expectUsable(text, '予約を取り消しますか？');
+    // 開いた直後の 300ms は、dialog の中 (移ってきた Toast も) のポインタを受け付けない (押下の守り)
+    await afterOpenGuard();
     await userEvent.click(screen.getByRole('button', { name: 'やめる' }));
     await expectUsable(text, null);
   },
@@ -1232,7 +1242,11 @@ export const OverDialogProviders: StoryObj = {
     </ToastProvider>
   ),
   play: async () => {
+    // 前の story の dialog が閉じた・外された直後かもしれない (閉じた直後の 300ms はポインタを受け付けない)
+    await afterOpenGuard();
     await userEvent.click(screen.getByRole('button', { name: '作業を開く' }));
+    // 開いた直後の 300ms は、dialog の中 (移ってきた Toast も) のポインタを受け付けない (押下の守り)
+    await afterOpenGuard();
     await userEvent.click(screen.getByRole('button', { name: '外側の Provider' }));
     await userEvent.click(screen.getByRole('button', { name: '内側の Provider' }));
     for (const text of ['外側の知らせ', '内側の知らせ']) {
@@ -1261,6 +1275,8 @@ export const OverDialogRemoved: StoryObj = {
     </ToastProvider>
   ),
   play: async () => {
+    // 前の story の dialog が閉じた・外された直後かもしれない (閉じた直後の 300ms はポインタを受け付けない)
+    await afterOpenGuard();
     await userEvent.click(screen.getByRole('button', { name: '素の dialog を開く' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Toast (素の dialog)' }));
     await waitFor(() => toastBody('素の dialog の知らせ'));
@@ -1298,8 +1314,14 @@ export const OverDialogStacked: StoryObj = {
   },
   render: () => <StackedScenarioDemo />,
   play: async () => {
+    // 前の story の dialog が閉じた・外された直後かもしれない (閉じた直後の 300ms はポインタを受け付けない)
+    await afterOpenGuard();
     await userEvent.click(screen.getByRole('button', { name: '作業を開く' }));
+    // 開いた直後の 300ms は、dialog の中 (移ってきた Toast も) のポインタを受け付けない (押下の守り)
+    await afterOpenGuard();
     await userEvent.click(screen.getByRole('button', { name: '確認を重ねる' }));
+    // 開いた直後の 300ms は、dialog の中 (移ってきた Toast も) のポインタを受け付けない (押下の守り)
+    await afterOpenGuard();
     await userEvent.click(await screen.findByRole('button', { name: 'Toast を使い始める' }));
     const text = '遅れて描いた Provider の知らせ';
     await waitFor(() => toastBody(text));
@@ -1321,7 +1343,11 @@ export const OverDialogUnmount: StoryObj = {
   },
   render: () => <UnmountScenarioDemo />,
   play: async () => {
+    // 前の story の dialog が閉じた・外された直後かもしれない (閉じた直後の 300ms はポインタを受け付けない)
+    await afterOpenGuard();
     await userEvent.click(screen.getByRole('button', { name: '作業を開く' }));
+    // 開いた直後の 300ms は、dialog の中 (移ってきた Toast も) のポインタを受け付けない (押下の守り)
+    await afterOpenGuard();
     await userEvent.click(screen.getByRole('button', { name: '内側の Toast' }));
     await waitFor(() => toastBody('内側の知らせ'));
     await expectUsable('内側の知らせ', '絞り込み');
@@ -1353,7 +1379,11 @@ export const NarrowOverDialogBottomNav: StoryObj = {
   ),
   play: async () => {
     await expectRunWidth();
+    // 前の story の dialog が閉じた・外された直後かもしれない (閉じた直後の 300ms はポインタを受け付けない)
+    await afterOpenGuard();
     await userEvent.click(screen.getByRole('button', { name: '確認を開く' }));
+    // 開いた直後の 300ms は、dialog の中 (移ってきた Toast も) のポインタを受け付けない (押下の守り)
+    await afterOpenGuard();
     await userEvent.click(await screen.findByRole('button', { name: 'Toast を出す (確認)' }));
     await waitFor(() => expect(shownToasts().length).toBe(2));
     await expectUsable('座席を確保できませんでした', '予約を取り消しますか？');

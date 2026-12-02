@@ -28,10 +28,42 @@ export async function expectMotion() {
 }
 
 /**
- * 下から出る面 (`BottomSheet`) は開いてから 300ms ポインタを受け付けない (二度押しの守り)。
- * 指・マウスで面の中を押す前に、それを越えるまで待つ (動きの終わりを待つのではない。時間の決まりそのもの)
+ * 下から出る面 (`BottomSheet`)・`ConfirmDialog`・`FormDialog` は、開いてから 300ms ポインタを受け付けない (二度押しの守り)。
+ * `ConfirmDialog`・`FormDialog` は閉じてからの 300ms も、画面のどこでもポインタを受け付けない。
+ * 指・マウスで押す前に、それを越えるまで待つ (動きの終わりを待つのではない。時間の決まりそのもの。値は `components/_internal/pressGuard.ts`)
  */
 export const afterOpenGuard = () => new Promise((r) => setTimeout(r, 350));
+
+/** 画面の 1 点で、指・マウスの押下の始まり (pointerdown) を送る。押す要素は、その点で一番上にあるもの (modal の dialog の中を含む) */
+export function pointerDownAt(x: number, y: number): Element {
+  const el = document.elementFromPoint(x, y);
+  if (!el) throw new Error(`(${x}, ${y}) に要素が無い`);
+  el.dispatchEvent(new PointerEvent('pointerdown', { clientX: x, clientY: y, bubbles: true, isPrimary: true, pointerType: 'mouse' }));
+  return el;
+}
+
+/** pointerDownAt で始めた押下を、同じ要素の上で離す (pointerup と、その押下から出る click。click の detail は 1 = 指・マウス) */
+export function releaseAt(el: Element, x: number, y: number) {
+  el.dispatchEvent(new PointerEvent('pointerup', { clientX: x, clientY: y, bubbles: true, isPrimary: true, pointerType: 'mouse' }));
+  el.dispatchEvent(new MouseEvent('click', { clientX: x, clientY: y, bubbles: true, cancelable: true, detail: 1 }));
+}
+
+/**
+ * 画面の 1 点を、指・マウスで 1 回押す (押して、すぐ離す)。ダブルクリックの 1 回目・2 回目を作る。
+ * 要素ではなく画面の位置で押すので、「同じ位置を続けて押したら、2 回目は閉じた後・次に開いた後のそこにあるものに当たる」を作れる
+ * (`userEvent.click` は押す要素を先に決める)。押した要素 (その点で一番上にあったもの) を返す
+ */
+export function pressAt(x: number, y: number): Element {
+  const el = pointerDownAt(x, y);
+  releaseAt(el, x, y);
+  return el;
+}
+
+/** 要素の中の 1 点 (既定は中央。`fromRight` を渡すと、右端からその px だけ内側の点) */
+export function pointIn(el: Element, fromRight?: number) {
+  const r = el.getBoundingClientRect();
+  return { x: fromRight === undefined ? r.left + r.width / 2 : r.right - fromRight, y: r.top + r.height / 2 };
+}
 
 /** 下から出る面として開いていること: 開いた `<dialog>`・画面の下端に幅いっぱい */
 export async function expectBottomSheet(sheet: HTMLElement) {

@@ -7,28 +7,19 @@
 
 ## [Unreleased]
 
+## [8.0.2] - 2026-12-02
+
+**dialog の押し間違い・Radio のホバー・エラーの Checkbox の 3 つを直した** 修正のリリース。prop・`data-*`・クラス名は変わらず、8.0.1 からの移行で直す所は無い。使う側で気を付けるのは 1 つだけ: dialog を開いた・閉じた直後 300ms の指・マウスの押下が効かなくなるので、テストでそこを押しているなら 300ms 待つ。
+
 ### Fixed
 
-- **FormDialog・ConfirmDialog: 開いた直後・閉じた直後の押し間違いを受け付けていた** ([タスク](https://app.notion.com/p/42845cfa365881238903d6de2553d9a7)、元は #177): 狭い幅の FormDialog が続けて開く・閉じるとき (人数を変更 → 座席の再配置)、確定のダブルクリック・指の 2 回押しの 2 回目が、次の dialog の確定や、閉じた後の下の画面 (下のナビなど) に当たっていた。共通の土台 (`DialogBase`) に、下から出る面と同じ 300ms の守りを入れた。開いてから 300ms (`showModal()` から。出し直しも含む) は dialog の中の、閉じてから 300ms (閉じ方によらない。開いたまま外されたときも) は画面のどこでも、指・マウスの押下 (click の `detail` > 0) を受け付けない。この間に押し始めた押下は、300ms を越えて離しても受け付けない。キーボード (Esc・Tab・Enter・Space)・`el.click()`・読み上げの「実行」(`detail` 0 の click)・スクロールはいつでも受ける。閉じてすぐ別の dialog が開いたときは、2 つの守りが重なるだけで長くならない。幅では分けない
-  - **しくみ**: 閉じた直後の守りは文書に capture の listener を付けて止め、守りの間と、その間に始まった押下が終わるまでで外す (`components/_internal/pressGuard.ts`)。300ms の値はこのファイルの 1 か所で、下から出る面 (`BottomSheet`) も同じ値を読む
-  - **止めないもの**: 止めるのは押した結果の実行 (click) だけ。押した所へのフォーカスの移動とスクロールは止めない (守りの間に入力欄を押すと、値は変わらないがフォーカスは移る。下から出る面の守りと同じ)
-  - **部品が持てない分**: 同じ FormDialog を開いたまま中身だけ次の段に替えるときは、部品からは「開いた」が分からないので守らない。使う側の守りが要る (FormDialog の guideline のアクセシビリティに書いた)
-  - **使う側への影響**: 開いた・閉じた直後 300ms の指・マウスの押下が効かなくなる。テストで dialog を開いてすぐ (閉じてすぐ) 指・マウスで押しているところは、300ms 待つ (story は `afterOpenGuard()`)。prop・見た目・`data-*`・CSS は変わらない
-  - **story**: FormDialog に `PressGuard` (幅 1280)・`NarrowPressGuard` (幅 375)、ConfirmDialog に `PressGuard` を足した (どれも撮影しない)。FormDialog・ConfirmDialog・Menu・Toast の play は、開いた・閉じた直後に指・マウスで押す前に `afterOpenGuard()` で待つ形に直した
-  - **Semver (§10-1)**: PATCH (バグ修正)
-- **Radio: 選んだものにマウスを乗せると、中の点が消えていた** (#180): 点は `box-shadow` (preset の `.ds-radio:checked`、内側 3px の白) で描いていて、ホバーの `box-shadow` (塗りに重ねる黒 8%) がそれを置き換えていた。選んだもののホバーを utility から preset の規則 (`.ds-radio:checked:enabled:hover`) に移し、点と黒 8% を 1 つの `box-shadow` に並べて持つ (点の値は preset の 1 か所)。iPhone では、押した後もホバーが残るので、選んだ直後に点が消えて見えていた
-  - **見た目の変化**: 選んだ Radio にホバーしたときだけ。べた塗りの丸 → 点のある丸 (白い輪は白のまま、中の点に黒 8% が重なる)。ホバーしていないときは 1px も変わらない。選んだもののホバーの出入りは、すぐ切り替わっていたのが 0.2 秒で変わるようになる (白い輪は途中も出たまま)。`<fieldset disabled>` の中の Radio は、ホバーしても何も出なくなる (前は、選んでいないものに外側の輪が出て、選んだものは点が消えていた)。前後の写真は `docs/pr-photos/180-radio-hover/`
-- **Checkbox: エラーで indeterminate のとき、塗りが緑のままだった** (#180): エラーのときは、checked と同じ赤 (`surface.error`・枠は `border.error-strong`) にする。エラーでない indeterminate は変わらない
-  - **story**: Radio の Overview に、ホバーの見本 (選んだもの・選んでいないもの、error も) を、Checkbox の Overview に「Error + indeterminate」を足した (Chromatic の写真が変わる)
-  - **配信契約 (§10-6 (c))**: BREAKING ではない。`dist/styles.css` では、規則 `.ds-radio:checked:enabled:hover` と、`.indeterminate\:bg-surface-error`・`.indeterminate\:border-border-error-strong`・`.enabled\:hover\:shadow-…` (Radio の外側の輪。2 つ) が増える。消える・名前が変わるクラスは無い (`.hover\:shadow-…`・`.checked\:hover\:shadow-…` は Checkbox が使うので残る)。足した規則は `scripts/component-css-rules.mjs` の一覧にも足した (2 つの配信の形の両方に出ていることを `check:styles`・`check:preset-styles` が見る)
-  - **Semver (§10-1)**: PATCH (バグ修正)。使う側で直す所は無い
+- **FormDialog・ConfirmDialog: 開いた直後・閉じた直後の押し間違いを受け付けていた** (#203、元は #177): 確定の 2 回押しの 2 回目が、次の dialog の確定や、閉じた後の下の画面に当たっていた。開いてから 300ms は dialog の中の、閉じてから 300ms は画面のどこでも、指・マウスの押下を受け付けない (キーボード・`el.click()`・読み上げの「実行」・スクロールはいつでも受ける)。同じ FormDialog を開いたまま中身だけ次の段に替えるときは部品が守れないので、使う側の守りが要る (FormDialog の guideline のアクセシビリティ)
+- **Radio: 選んだものにマウスを乗せると、中の点が消えていた** (#202、元は #180): ホバーしても点が残る (点に黒 8% が重なる)。iPhone では選んだ直後に点が消えて見えていた。ホバーしていないときの見た目は変わらない。`<fieldset disabled>` の中の Radio は、ホバーしても何も出なくなる。`dist/styles.css` は規則が増えるだけで、消える・名前が変わるクラスは無い。前後の写真は `docs/pr-photos/180-radio-hover/`
+- **Checkbox: エラーで indeterminate のとき、塗りが緑のままだった** (#202、元は #180): checked と同じ赤にする。エラーでない indeterminate は変わらない
 
 ### Changed
 
-- **`AGENTS.md` の長い節の本文を `docs/agents/` に移した**: 毎回読まれる `AGENTS.md` を短くするため (1033 行・123KB → 500 行・56KB)。見出しと § の番号はすべて `AGENTS.md` に残し、本文を移した節は、見出しの下に「いつ読むか」と行き先を書いた。移した先は 4 つ: `docs/agents/tokens.md` (§3-1〜§3-9 の token を定義する側の規約。§3-2 のホバーとフォーカスの規則と §3-7 の lint の一覧は `AGENTS.md` に残る) / `components.md` (§5〜§7) / `verification.md` (§8-4・§9-4・§9-5) / `release.md` (§10-3〜§10-6)。移した本文は、相対リンクの向き (`./` → `../../`) と、§5-5-1 の `check:refs` の行のほかは変えていない。§ の番号は変えていないので、番号を指しているコメント・story・スクリプトは直していない
-  - **配る物**: `docs/agents/` を `package.json` の `files` に足した (`AGENTS.md` から指す先が、使う側の `node_modules` でも開ける)。`exports` は変えていない
-  - **検査**: `check:refs` が `docs/agents/` の見出しも有効な § として読み、`AGENTS.md`・`docs/agents/` 自身の § 参照、`docs/agents/` の見出しの番号が `AGENTS.md` に残っていること、`AGENTS.md` が指す行き先の文書があることも見る
-  - **Semver (§10-1)**: PATCH (docs の変更。部品・token・配信 CSS は変えていない)。consumer 影響なし。`AGENTS.md` の中の節へ `#…` で張っているリンクは、見出しが残っているので切れない
+- **`AGENTS.md` の長い節の本文を `docs/agents/` に移した** (#201): 毎回読まれる `AGENTS.md` を短くするため (123KB → 56KB)。見出しと § の番号は `AGENTS.md` に残る。`docs/agents/` を `package.json` の `files` に足した (使う側の `node_modules` でも開ける)。部品・token・配信 CSS は変えていない
 
 ## [8.0.1] - 2026-11-29
 
@@ -1018,7 +1009,8 @@ Storybook サイドバーから新 id を確認のうえ、外部ドキュメン
 
 CHANGELOG 整備前のバージョン。詳細は git log を参照。
 
-[Unreleased]: https://github.com/kawachiryuya/design-system/compare/v8.0.1...HEAD
+[Unreleased]: https://github.com/kawachiryuya/design-system/compare/v8.0.2...HEAD
+[8.0.2]: https://github.com/kawachiryuya/design-system/compare/v8.0.1...v8.0.2
 [8.0.1]: https://github.com/kawachiryuya/design-system/compare/v8.0.0...v8.0.1
 [8.0.0]: https://github.com/kawachiryuya/design-system/compare/v7.0.0...v8.0.0
 [7.0.0]: https://github.com/kawachiryuya/design-system/compare/v6.0.1...v7.0.0

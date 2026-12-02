@@ -1,6 +1,6 @@
 {
   "name": "@kawachiryuya/design-system",
-  "version": "8.0.1",
+  "version": "8.0.2",
   "description": "Storybook を Single Source of Truth とする React コンポーネントライブラリ — Primitives / Composites の 2 層と semantic トークン",
   "type": "module",
   "license": "UNLICENSED",

@@ -112,12 +112,28 @@ export const Overview: Story = {
 
 // ── 3. EdgeCases (視覚回帰対象) ─────────────────────────────────
 // CheckboxGroup = fieldset/legend + helpText + error の Context 伝播。props 単体では作れない複数インスタンス構造。
+// 外側の `<fieldset disabled>` で止めた Checkbox (部品の disabled prop は渡っていない) も、props では作れないのでここ。
+// 比べる用に、disabled prop で止めた同じ形を並べる。2 つの描画後の値が同じであることを play で確かめる。
+
+/** input・ラベルの描画後の値 (見た目に効くものだけ) */
+const disabledLook = (input: HTMLInputElement) => {
+  const label = input.ownerDocument.querySelector<HTMLLabelElement>(`label[for="${input.id}"]`);
+  const s = getComputedStyle(input);
+  const l = label ? getComputedStyle(label) : null;
+  return {
+    opacity: s.opacity,
+    cursor: s.cursor,
+    boxShadow: s.boxShadow,
+    labelColor: l?.color,
+    labelCursor: l?.cursor,
+  };
+};
 
 export const EdgeCases: Story = {
   parameters: {
     docs: {
       description: {
-        story: 'CheckboxGroup (fieldset/legend + helpText、error は Context で全子 Checkbox に伝播) — 複数インスタンス構造。会員登録等の動的 validation usage は guideline 使用例へ移設。',
+        story: 'CheckboxGroup (fieldset/legend + helpText、error は Context で全子 Checkbox に伝播) — 複数インスタンス構造。`<fieldset disabled>` の中の Checkbox (部品の disabled は渡していない) が disabled prop で止めたものと同じ見た目 (薄さ・カーソル・影・ラベルの色) になることを play で保証。会員登録等の動的 validation usage は guideline 使用例へ移設。',
       },
     },
   },
@@ -135,6 +151,27 @@ export const EdgeCases: Story = {
           <Checkbox label="利用規約とプライバシーポリシーに同意する" />
         </CheckboxGroup>
       </Caption>
+      <Caption text="fieldset disabled の中">
+        <fieldset disabled data-testid="fs-disabled" className="border-0 p-0 m-0 flex gap-6">
+          <Checkbox label="無効 off" />
+          <Checkbox label="無効 on" defaultChecked />
+        </fieldset>
+      </Caption>
+      <Caption text="disabled prop (比べる用)">
+        <div data-testid="prop-disabled" className="flex gap-6">
+          <Checkbox label="無効 off" disabled />
+          <Checkbox label="無効 on" defaultChecked disabled />
+        </div>
+      </Caption>
     </div>
   ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const inFieldset = within(canvas.getByTestId('fs-disabled')).getAllByRole('checkbox') as HTMLInputElement[];
+    const byProp = within(canvas.getByTestId('prop-disabled')).getAllByRole('checkbox') as HTMLInputElement[];
+    for (const [i, input] of inFieldset.entries()) {
+      await expect(input).toBeDisabled();
+      await expect(disabledLook(input)).toEqual(disabledLook(byProp[i]));
+    }
+  },
 };

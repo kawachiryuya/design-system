@@ -141,6 +141,8 @@ export const Radio = React.forwardRef<HTMLInputElement, RadioProps>(
     const descId = description ? `${inputId}-desc` : undefined;
 
     const inputClasses = [
+      // `peer`: 隣の div の中のラベルが、input の `:disabled` を見て色・カーソルを変える (下の labelBoxClasses)
+      'peer',
       'w-5',
       'h-5',
       'appearance-none',
@@ -155,19 +157,27 @@ export const Radio = React.forwardRef<HTMLInputElement, RadioProps>(
       error
         ? 'border-border-error-strong checked:bg-surface-error checked:border-border-error-strong'
         : 'border-border-strong checked:bg-surface-primary checked:border-border-focus',
+      // 無効: prop の disabled でも、`<fieldset disabled>` の中 (部品の disabled は渡っていない) でも、
+      // input の `:disabled` で当てる (クラスを条件で付けると、fieldset の中では薄くならない)
+      'disabled:opacity-disabled',
+      'disabled:cursor-not-allowed',
       // ホバー: 小さい部品なので外側 4px の輪 (白地の規則 brand 8%、error は error 8%、AGENTS §3-2)。
       // 選んだもののホバー (塗りに黒 8%) はここに書かない: 点も box-shadow なので、utility で書くと点を置き換えて消す (#180)。
       // 点と一緒に preset の `.ds-radio:checked:enabled:hover` が持つ (tokens/preset.cjs)。
-      // `enabled:` を付けるのは、`<fieldset disabled>` の中 (部品の disabled は渡っていない) でも押せないものにホバーを出さないため。
+      // `enabled:` を付けるのは、押せないもの (prop の disabled・`<fieldset disabled>` の中) にホバーを出さないため。
       // 付けないと、選んだものの上で preset の規則 (`:enabled`) が外れ、この輪が点を置き換える
-      disabled
-        ? 'opacity-disabled cursor-not-allowed'
-        : error
-          ? 'enabled:hover:shadow-[0_0_0_4px_var(--color-state-hover-error)]'
-          : 'enabled:hover:shadow-[0_0_0_4px_var(--color-state-hover-primary)]',
+      error
+        ? 'enabled:hover:shadow-[0_0_0_4px_var(--color-state-hover-error)]'
+        : 'enabled:hover:shadow-[0_0_0_4px_var(--color-state-hover-primary)]',
     ]
       .filter(Boolean)
       .join(' ');
+
+    // ラベル: input の `:disabled` を見て、Label の disabled と同じ色・カーソルにする (`<fieldset disabled>` の中では prop が来ないため)。
+    // input と label は兄弟でないので、input の隣の div から中の label に当てる。
+    // prop の disabled は今までどおり Label にも渡す (ラベルの要素のクラスを変えない。値は同じなので重なっても変わらない)
+    const labelBoxClasses =
+      'flex flex-col gap-0.5 peer-disabled:[&>label]:text-onSurface-disabled peer-disabled:[&>label]:cursor-not-allowed';
 
     // aria-describedby に description id と利用者指定 id を結合
     const ariaDescribedBy = [descId, ariaDescribedByProp]
@@ -187,7 +197,7 @@ export const Radio = React.forwardRef<HTMLInputElement, RadioProps>(
           {...props}
         />
         {(label || description) && (
-          <div className="flex flex-col gap-0.5">
+          <div className={labelBoxClasses}>
             {label && (
               <Label
                 htmlFor={inputId}

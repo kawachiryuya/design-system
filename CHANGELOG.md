@@ -7,6 +7,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **Radio・Checkbox: `<fieldset disabled>` の中に置くと、押せないのに無効に見えなかった**: 部品に `disabled` を渡さず、外側の `<fieldset disabled>` で止めたとき、薄くならず・カーソルが指のまま・ラベルの文字色も通常のままで、Checkbox はホバーの輪も出ていた。無効の見た目を、クラスを prop で付け替えるのでなく input の `:disabled` で当てる (`disabled:opacity-disabled` / `disabled:cursor-not-allowed`、ホバーは Radio が `enabled:hover:`、Checkbox が `disabled:hover:shadow-none`、ラベルは input の `peer` から `peer-disabled:`)。`disabled` を渡したときの見た目は変わらない。1 つだけ変わる: `disabled` を渡したときの input の上のカーソルが、指 (`pointer`) から禁止 (`not-allowed`) になる (ラベルの上は前から禁止。前は `cursor-pointer` が `cursor-not-allowed` に勝っていた)。prop・`data-*` は変わらず、`dist/styles.css` は規則が 2 つ増えるだけで、消える・名前が変わるクラスは無い。前後の写真は PR に添える
+
 ## [8.0.2] - 2026-12-02
 
 **dialog の押し間違い・Radio のホバー・エラーの Checkbox の 3 つを直した** 修正のリリース。prop・`data-*`・クラス名は変わらず、8.0.1 からの移行で直す所は無い。使う側で気を付けるのは 1 つだけ: dialog を開いた・閉じた直後 300ms の指・マウスの押下が効かなくなるので、テストでそこを押しているなら 300ms 待つ。

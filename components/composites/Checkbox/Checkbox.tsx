@@ -118,6 +118,8 @@ export const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
     const errorId = errorMessage ? `${inputId}-error` : undefined;
 
     const inputClasses = [
+      // `peer`: 隣の div の中のラベルが、input の `:disabled` を見て色・カーソルを変える (下の labelBoxClasses)
+      'peer',
       'w-5',
       'h-5',
       'appearance-none',
@@ -135,18 +137,29 @@ export const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
         ? // indeterminate の塗りは preset の `.ds-checkbox:indeterminate` (surface.primary)。エラーのときは checked と同じ赤で上書きする
           'border-border-error-strong checked:bg-surface-error checked:border-border-error-strong indeterminate:bg-surface-error indeterminate:border-border-error-strong'
         : 'border-border-strong checked:bg-surface-primary checked:border-border-focus',
-      // ホバー: 小さい部品なので外側 4px の輪 (白地の規則 brand 8%、error は error 8%)。checked の塗りには黒 8% の inset (AGENTS §3-2)
-      disabled
-        ? 'opacity-disabled cursor-not-allowed'
-        : [
-            error
-              ? 'hover:shadow-[0_0_0_4px_var(--color-state-hover-error)]'
-              : 'hover:shadow-[0_0_0_4px_var(--color-state-hover-primary)]',
-            'checked:hover:shadow-[inset_0_0_0_9999px_var(--color-state-hover)]',
-          ].join(' '),
+      // 無効: prop の disabled でも、`<fieldset disabled>` の中 (部品の disabled は渡っていない) でも、
+      // input の `:disabled` で当てる (クラスを条件で付けると、fieldset の中では薄くならない)
+      'disabled:opacity-disabled',
+      'disabled:cursor-not-allowed',
+      // ホバー: 小さい部品なので外側 4px の輪 (白地の規則 brand 8%、error は error 8%)。checked の塗りには黒 8% の inset (AGENTS §3-2)。
+      // 押せないもの (prop の disabled・`<fieldset disabled>` の中) には `disabled:hover:shadow-none` で出さない。
+      // `enabled:hover:` に書き換えないのは、下の 3 つのうち今あるクラス名が `dist/styles.css` から消えるため
+      // (出荷する CSS のクラス名の削除は BREAKING、AGENTS §10-2)。
+      // `disabled:hover:shadow-none` は同じ詳細度の `checked:hover:` より後に出るので勝つ (Tailwind の variant の順)
+      error
+        ? 'hover:shadow-[0_0_0_4px_var(--color-state-hover-error)]'
+        : 'hover:shadow-[0_0_0_4px_var(--color-state-hover-primary)]',
+      'checked:hover:shadow-[inset_0_0_0_9999px_var(--color-state-hover)]',
+      'disabled:hover:shadow-none',
     ]
       .filter(Boolean)
       .join(' ');
+
+    // ラベル: input の `:disabled` を見て、Label の disabled と同じ色・カーソルにする (`<fieldset disabled>` の中では prop が来ないため)。
+    // input と label は兄弟でないので、input の隣の div から中の label に当てる。
+    // prop の disabled は今までどおり Label にも渡す (ラベルの要素のクラスを変えない。値は同じなので重なっても変わらない)
+    const labelBoxClasses =
+      'flex flex-col gap-0.5 peer-disabled:[&>label]:text-onSurface-disabled peer-disabled:[&>label]:cursor-not-allowed';
 
     // aria-describedby に description / errorMessage id と利用者指定 id を結合
     const ariaDescribedBy = [
@@ -172,7 +185,7 @@ export const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
             {...rest}
           />
           {(label || description) && (
-            <div className="flex flex-col gap-0.5">
+            <div className={labelBoxClasses}>
               {label && (
                 <Label
                   htmlFor={inputId}

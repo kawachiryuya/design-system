@@ -7,9 +7,13 @@
 
 ## [Unreleased]
 
+## [8.0.3] - 2026-12-04
+
+**`<fieldset disabled>` の中の Radio・Checkbox が無効に見えるようにした** 修正のリリース。prop・`data-*`・クラス名は変わらず、8.0.2 からの移行で直す所は無い。目に見えて変わるのは 1 つだけ: `disabled` を渡した Radio・Checkbox の input の上のカーソルが、指から禁止になる。
+
 ### Fixed
 
-- **Radio・Checkbox: `<fieldset disabled>` の中に置くと、押せないのに無効に見えなかった**: 部品に `disabled` を渡さず、外側の `<fieldset disabled>` で止めたとき、薄くならず・カーソルが指のまま・ラベルの文字色も通常のままで、Checkbox はホバーの輪も出ていた。無効の見た目を、クラスを prop で付け替えるのでなく input の `:disabled` で当てる (`disabled:opacity-disabled` / `disabled:cursor-not-allowed`、ホバーは Radio が `enabled:hover:`、Checkbox が `disabled:hover:shadow-none`、ラベルは input の `peer` から `peer-disabled:`)。`disabled` を渡したときの見た目は変わらない。1 つだけ変わる: `disabled` を渡したときの input の上のカーソルが、指 (`pointer`) から禁止 (`not-allowed`) になる (ラベルの上は前から禁止。前は `cursor-pointer` が `cursor-not-allowed` に勝っていた)。prop・`data-*` は変わらず、`dist/styles.css` は規則が 2 つ増えるだけで、消える・名前が変わるクラスは無い。前後の写真は PR に添える
+- **Radio・Checkbox: `<fieldset disabled>` の中に置くと、押せないのに無効に見えなかった** (#205): 無効の見た目 (薄く・禁止のカーソル・ラベルの文字色・ホバーを出さない) を、prop でなく input の `:disabled` で当てる。`disabled` を渡したときの見た目は変わらない (input の上のカーソルだけ指 → 禁止)。`dist/styles.css` は規則が 2 つ増えるだけで、消える・名前が変わるクラスは無い
 
 ## [8.0.2] - 2026-12-02
 
@@ -1013,7 +1017,8 @@ Storybook サイドバーから新 id を確認のうえ、外部ドキュメン
 
 CHANGELOG 整備前のバージョン。詳細は git log を参照。
 
-[Unreleased]: https://github.com/kawachiryuya/design-system/compare/v8.0.2...HEAD
+[Unreleased]: https://github.com/kawachiryuya/design-system/compare/v8.0.3...HEAD
+[8.0.3]: https://github.com/kawachiryuya/design-system/compare/v8.0.2...v8.0.3
 [8.0.2]: https://github.com/kawachiryuya/design-system/compare/v8.0.1...v8.0.2
 [8.0.1]: https://github.com/kawachiryuya/design-system/compare/v8.0.0...v8.0.1
 [8.0.0]: https://github.com/kawachiryuya/design-system/compare/v7.0.0...v8.0.0
